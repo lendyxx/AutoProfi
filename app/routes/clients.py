@@ -1,86 +1,82 @@
-
 from flask import (
     Blueprint,
+    abort,
+    flash,
+    redirect,
     render_template,
     request,
-    redirect,
-    url_for,
-    flash
+    url_for
 )
 
-clients_bp = Blueprint(
-    "clients",
-    __name__,
-    url_prefix="/clients"
-)
+from app import repository, security
 
-clients_data = [
-    {
-        "id": 1,
-        "name": "Александр Иванов",
-        "phone": "+7 900 123-45-67",
-        "email": "ivanov@mail.ru",
-        "cars": ["Toyota Camry"],
-        "date": "10.11.2026"
-    },
-    {
-        "id": 2,
-        "name": "Дмитрий Смирнов",
-        "phone": "+7 900 222-33-44",
-        "email": "smirnov@mail.ru",
-        "cars": ["BMW 3 Series"],
-        "date": "12.11.2026"
-    },
-    {
-        "id": 3,
-        "name": "Сергей Петров",
-        "phone": "+7 900 333-44-55",
-        "email": "petrov@mail.ru",
-        "cars": ["Volkswagen Polo"],
-        "date": "15.11.2026"
-    }
-]
+clients_bp = Blueprint("clients", __name__, url_prefix="/clients")
 
 
 @clients_bp.route("/")
+@security.require_action("clients.view")
 def index():
     search = request.args.get("search", "").strip().lower()
-
-    filtered = clients_data
-
+    items = list(repository.docs("clients"))
     if search:
-        filtered = [
-            client for client in clients_data
-            if search in client["name"].lower()
-            or search in client["phone"].lower()
-            or search in client["email"].lower()
+        items = [
+            item for item in items
+            if any(search in str(item.get(field, "")).lower()
+                   for field in ("name", "phone", "email"))
         ]
-
-    return render_template(
-        "clients.html",
-        clients=filtered,
-        search=search
-    )
+    items.sort(key=lambda item: item.get("created_at", ""), reverse=True)
+    return render_template("clients.html", clients=items, search=search)
 
 
-@clients_bp.route("/create", methods=["POST"])
-def create():
+def _form_data():
     name = request.form.get("name", "").strip()
     phone = request.form.get("phone", "").strip()
     email = request.form.get("email", "").strip()
+    if len(name) < 2 or not phone:
+        raise ValueError("Укажите имя (минимум 2 символа) и телефон")
+    if email and ("@" not in email or "." not in email):
+        raise ValueError("Некорректный email")
+    return {"name": name, "phone": phone, "email": email}
 
-    if not name or not phone:
-        flash("Укажите имя и телефон клиента", "danger")
+
+@clients_bp.route("/create", methods=["POST"])
+@security.require_action("clients.edit")
+def create():
+    try:
+        data = _form_data()
+    except ValueError as error:
+        flash(str(error), "danger")
         return redirect(url_for("clients.index"))
 
-    clients_data.append({
-        "id": max((c["id"] for c in clients_data), default=0) + 1,
-        "name": name,
-        "phone": phone,
-        "email": email,
-        "cars": [],
-        "date": "16.11.2026"
-    })
+    data["cars"] = []
+    data["created_at"] = repository.now_iso()
+    repository.create_doc("clients", data)
+    flash("Клиент добавлен", "success")
+    return redirect(url_for("clients.index"))
 
-    flash("Клиент успешно добавлен", "success")
+
+@clients_bp.route("/<client_id>/update", methods=["POST"])
+@security.require_action("clients.edit")
+def update(client_id):
+    if not repository.get_doc("clients", client_id):
+        abort(404)
+    try:
+        data = _form_data()
+    except ValueError as error:
+        flash(str(error), "danger")
+        return redirect(url_for("clients.index"))
+
+    repository.update_doc("clients", client_id, data)
+    flash("Данные клиента обновлены", "success")
+    return redirect(url_for("clients.index"))
+
+
+@clients_bp.route("/<client_id>/delete", methods=["POST"])
+@security.require_action("clients.edit")
+def delete(client_id):
+    if not repository.get_doc("clients", client_id):
+        abort(404)
+    # Заявки хранят client_id; удаление клиента не стирает историю заявок.
+    repository.delete_doc("clients", client_id)
+    flash("Клиент удалён", "success")
     return redirect(url_for("clients.index"))

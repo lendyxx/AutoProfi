@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}Склад запчастей — АвтоПрофи-Сервис{% endblock %}
@@ -8,9 +7,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h2 class="fw-bold mb-1">Склад запчастей</h2>
-        <p class="text-secondary mb-0">
-            Учёт запасов, поступлений и списаний
-        </p>
+        <p class="text-secondary mb-0">Остатки и история движений хранятся в Firestore</p>
     </div>
 </div>
 
@@ -21,314 +18,180 @@
 {% endwith %}
 
 <div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-secondary small">Позиций в каталоге</div>
-                <div class="fs-3 fw-bold">{{ total_parts }}</div>
-                <i class="bi bi-box-seam text-secondary"></i>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-4">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-secondary small">Всего единиц на складе</div>
-                <div class="fs-3 fw-bold">{{ total_quantity }}</div>
-                <i class="bi bi-boxes text-secondary"></i>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-4">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-secondary small">Низкий остаток</div>
-                <div class="fs-3 fw-bold {% if low_stock > 0 %}text-warning{% endif %}">
-                    {{ low_stock }}
-                </div>
-                <i class="bi bi-exclamation-triangle text-secondary"></i>
-            </div>
-        </div>
-    </div>
+    <div class="col-md-4"><div class="card h-100"><div class="card-body">
+        <div class="text-secondary small">Позиций в каталоге</div><div class="fs-3 fw-bold">{{ total_parts }}</div>
+    </div></div></div>
+    <div class="col-md-4"><div class="card h-100"><div class="card-body">
+        <div class="text-secondary small">Всего единиц на складе</div><div class="fs-3 fw-bold">{{ total_quantity }}</div>
+    </div></div></div>
+    <div class="col-md-4"><div class="card h-100"><div class="card-body">
+        <div class="text-secondary small">Низкий остаток</div>
+        <div class="fs-3 fw-bold {% if low_stock > 0 %}text-warning{% endif %}">{{ low_stock }}</div>
+    </div></div></div>
 </div>
 
-<div class="card mb-4">
-    <div class="card-body">
-        <form method="GET" class="row g-2">
-            <div class="col-md-5">
-                <input
-                    type="text"
-                    name="search"
-                    class="form-control"
-                    placeholder="Поиск по названию или артикулу"
-                    value="{{ search }}"
-                >
-            </div>
-
-            <div class="col-md-3">
-                <select name="category" class="form-select">
-                    <option value="">Все категории</option>
-                    {% for category in categories %}
-                    <option value="{{ category }}"
-                        {% if selected_category == category %}selected{% endif %}>
-                        {{ category }}
-                    </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="col-md-2">
-                <select name="stock" class="form-select">
-                    <option value="">Все остатки</option>
-                    <option value="low"
-                        {% if stock_filter == "low" %}selected{% endif %}>
-                        Низкий остаток
-                    </option>
-                    <option value="available"
-                        {% if stock_filter == "available" %}selected{% endif %}>
-                        Достаточно
-                    </option>
-                </select>
-            </div>
-
-            <div class="col-md-2 d-flex gap-2">
-                <button class="btn btn-light flex-fill" type="submit">
-                    <i class="bi bi-search"></i>
-                </button>
-                <a href="{{ url_for('parts.index') }}"
-                   class="btn btn-outline-secondary">
-                    <i class="bi bi-arrow-counterclockwise"></i>
-                </a>
-            </div>
-        </form>
-    </div>
-</div>
+<div class="card mb-4"><div class="card-body">
+    <form method="GET" class="row g-2">
+        <div class="col-md-5"><input type="text" name="search" class="form-control"
+             placeholder="Поиск по названию или артикулу" value="{{ search }}"></div>
+        <div class="col-md-3"><select name="category" class="form-select">
+            <option value="">Все категории</option>
+            {% for category in categories %}
+            <option value="{{ category }}" {% if selected_category == category %}selected{% endif %}>{{ category }}</option>
+            {% endfor %}
+        </select></div>
+        <div class="col-md-2"><select name="stock" class="form-select">
+            <option value="">Все остатки</option>
+            <option value="low" {% if stock_filter == "low" %}selected{% endif %}>Низкий остаток</option>
+            <option value="available" {% if stock_filter == "available" %}selected{% endif %}>Достаточно</option>
+        </select></div>
+        <div class="col-md-2 d-flex gap-2">
+            <button class="btn btn-light flex-fill"><i class="bi bi-search"></i></button>
+            <a href="{{ url_for('parts.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i></a>
+        </div>
+    </form>
+</div></div>
 
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <strong>Складские запасы</strong>
-        <span class="text-secondary">Найдено: {{ parts|length }}</span>
+        <strong>Складские запасы</strong><span class="text-secondary">Найдено: {{ parts|length }}</span>
     </div>
-
     <div class="table-responsive">
         <table class="table align-middle mb-0">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Запчасть</th>
-                    <th>Артикул</th>
-                    <th>Категория</th>
-                    <th>Остаток</th>
-                    <th>Закупка</th>
-                    <th>Продажа</th>
-                    <th>Состояние</th>
-                    <th>Операции</th>
-                </tr>
-            </thead>
-
+            <thead><tr>
+                <th>ID</th><th>Запчасть</th><th>Артикул</th><th>Категория</th>
+                <th>Остаток</th><th>Закупка</th><th>Продажа</th><th>Состояние</th><th>Операции</th>
+            </tr></thead>
             <tbody>
                 {% for part in parts %}
                 <tr>
-                    <td>#{{ part.id }}</td>
-
+                    <td><small>#{{ part.id[:8] }}</small></td>
                     <td class="fw-bold">{{ part.name }}</td>
-
                     <td>{{ part.article }}</td>
-
-                    <td>
-                        <span class="badge bg-secondary">
-                            {{ part.category }}
-                        </span>
-                    </td>
-
+                    <td><span class="badge bg-secondary">{{ part.category }}</span></td>
                     <td class="fw-bold">{{ part.quantity }} шт.</td>
-
-                    <td>{{ "{:,.0f}".format(part.purchase_price).replace(",", " ") }} ₽</td>
-
-                    <td>{{ "{:,.0f}".format(part.sale_price).replace(",", " ") }} ₽</td>
-
+                    <td>{{ part.purchase_price|money }}</td>
+                    <td>{{ part.sale_price|money }}</td>
                     <td>
-                        {% if part.quantity == 0 %}
-                            <span class="badge bg-danger">Нет в наличии</span>
-                        {% elif part.quantity <= part.min_quantity %}
-                            <span class="badge bg-warning text-dark">Мало</span>
-                        {% else %}
-                            <span class="badge bg-secondary">В наличии</span>
-                        {% endif %}
+                        {% if part.quantity == 0 %}<span class="badge bg-danger">Нет в наличии</span>
+                        {% elif part.quantity <= part.min_quantity %}<span class="badge bg-warning text-dark">Мало</span>
+                        {% else %}<span class="badge bg-secondary">В наличии</span>{% endif %}
                     </td>
-
                     <td>
-                        <button
-                            type="button"
-                            class="btn btn-sm btn-outline-light"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#movement-{{ part.id }}">
+                        <button type="button" class="btn btn-sm btn-outline-light"
+                                data-bs-toggle="collapse" data-bs-target="#movement-{{ part.id }}">
                             <i class="bi bi-arrow-left-right"></i>
                         </button>
+                        {% if can('parts.delete') %}
+                        <form method="POST" action="{{ url_for('parts.delete', part_id=part.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-danger" onclick="return confirm('Удалить запчасть?')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                        {% endif %}
                     </td>
                 </tr>
-
-                <tr class="collapse" id="movement-{{ part.id }}">
-                    <td colspan="9">
-                        <form
-                            method="POST"
-                            action="{{ url_for('parts.movement', part_id=part.id) }}"
-                            class="row g-2 align-items-end p-2">
-
-                            <div class="col-md-3">
-                                <label class="form-label">Операция</label>
-                                <select name="type" class="form-select" required>
+                <tr class="collapse" id="movement-{{ part.id }}"><td colspan="9">
+                    <div class="row g-2 p-2">
+                        <div class="col-md-6">
+                            <strong class="d-block mb-2">Складское движение</strong>
+                            {% if can('parts.edit') %}
+                            <form method="POST" action="{{ url_for('parts.movement', part_id=part.id) }}" class="row g-2">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="col-md-4"><select name="type" class="form-select" required>
                                     <option value="Поступление">Поступление</option>
                                     <option value="Списание">Списание</option>
-                                </select>
-                            </div>
-
-                            <div class="col-md-2">
-                                <label class="form-label">Количество</label>
-                                <input
-                                    type="number"
-                                    name="quantity"
-                                    class="form-control"
-                                    min="1"
-                                    required
-                                >
-                            </div>
-
-                            <div class="col-md-5">
-                                <label class="form-label">Комментарий</label>
-                                <input
-                                    type="text"
-                                    name="comment"
-                                    class="form-control"
-                                    placeholder="Причина операции"
-                                >
-                            </div>
-
-                            <div class="col-md-2">
-                                <button type="submit" class="btn btn-light w-100">
-                                    Выполнить
-                                </button>
-                            </div>
-                        </form>
-                    </td>
-                </tr>
-
+                                </select></div>
+                                <div class="col-md-3"><input type="number" name="quantity" class="form-control" min="1" required></div>
+                                <div class="col-md-4"><input type="text" name="comment" class="form-control" placeholder="Комментарий"></div>
+                                <div class="col-md-1"><button class="btn btn-light w-100">OK</button></div>
+                            </form>
+                            {% endif %}
+                        </div>
+                        {% if can('parts.edit') %}
+                        <div class="col-md-6">
+                            <strong class="d-block mb-2">Изменить данные</strong>
+                            <form method="POST" action="{{ url_for('parts.update', part_id=part.id) }}" class="row g-2">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="col-md-4"><input name="name" class="form-control" value="{{ part.name }}" required></div>
+                                <div class="col-md-3"><input name="article" class="form-control" value="{{ part.article }}" required></div>
+                                <div class="col-md-3"><select name="category" class="form-select">
+                                    {% for category in categories %}
+                                    <option value="{{ category }}" {% if category == part.category %}selected{% endif %}>{{ category }}</option>
+                                    {% endfor %}
+                                </select></div>
+                                <div class="col-md-2"><input name="min_quantity" type="number" min="0" class="form-control" value="{{ part.min_quantity }}"></div>
+                                <div class="col-md-3"><label class="form-label small">Закупка</label><input name="purchase_price" type="number" step="0.01" min="0.01" class="form-control" value="{{ part.purchase_price }}"></div>
+                                <div class="col-md-3"><label class="form-label small">Продажа</label><input name="sale_price" type="number" step="0.01" min="0.01" class="form-control" value="{{ part.sale_price }}"></div>
+                                <div class="col-md-4"><label class="form-check mt-4">
+                                    <input class="form-check-input" type="checkbox" name="price_override" value="1">
+                                    <span class="form-check-label small">Принять убыток (закупка &gt; продажа)</span>
+                                </label></div>
+                                <div class="col-md-2"><button class="btn btn-light w-100 mt-4">Сохранить</button></div>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+                </td></tr>
                 {% else %}
-                <tr>
-                    <td colspan="9" class="text-center py-4 text-secondary">
-                        Запчасти не найдены
-                    </td>
-                </tr>
+                <tr><td colspan="9" class="text-center py-4 text-secondary">Запчасти не найдены</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
 
+{% if can('parts.edit') %}
 <div class="card mb-4">
-    <div class="card-header">
-        <strong>Добавить запчасть</strong>
-    </div>
-
+    <div class="card-header"><strong>Добавить запчасть</strong></div>
     <div class="card-body">
         <form method="POST" action="{{ url_for('parts.create') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="row g-3">
-
-                <div class="col-md-6">
-                    <label class="form-label">Название *</label>
-                    <input name="name" class="form-control" required>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label">Артикул *</label>
-                    <input name="article" class="form-control" required>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label">Категория *</label>
-                    <select name="category" class="form-select" required>
-                        <option value="">Выберите категорию</option>
-                        {% for category in categories %}
-                        <option value="{{ category }}">{{ category }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label">Начальный остаток *</label>
-                    <input type="number" name="quantity"
-                           class="form-control" min="0" required>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label">Минимальный остаток *</label>
-                    <input type="number" name="min_quantity"
-                           class="form-control" min="0" required>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label">Закупочная цена (₽) *</label>
-                    <input type="number" name="purchase_price"
-                           class="form-control" min="1" required>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label">Цена продажи (₽) *</label>
-                    <input type="number" name="sale_price"
-                           class="form-control" min="1" required>
-                </div>
-
+                <div class="col-md-3"><label class="form-label">Название *</label><input name="name" class="form-control" required></div>
+                <div class="col-md-2"><label class="form-label">Артикул *</label><input name="article" class="form-control" required></div>
+                <div class="col-md-2"><label class="form-label">Категория *</label><select name="category" class="form-select" required>
+                    <option value="">Выберите</option>
+                    {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+                </select></div>
+                <div class="col-md-2"><label class="form-label">Остаток *</label><input type="number" name="quantity" min="0" class="form-control" required></div>
+                <div class="col-md-3"><label class="form-label">Мин. остаток *</label><input type="number" name="min_quantity" min="0" class="form-control" required></div>
+                <div class="col-md-3"><label class="form-label">Закупка (₽) *</label><input type="number" name="purchase_price" step="0.01" min="0.01" class="form-control" required></div>
+                <div class="col-md-3"><label class="form-label">Продажа (₽) *</label><input type="number" name="sale_price" step="0.01" min="0.01" class="form-control" required></div>
+                <div class="col-md-4"><label class="form-check mt-4">
+                    <input class="form-check-input" type="checkbox" name="price_override" value="1">
+                    <span class="form-check-label small">Принять убыток (закупка &gt; продажа)</span>
+                </label></div>
             </div>
-
-            <button type="submit" class="btn btn-light mt-3">
-                <i class="bi bi-plus-lg"></i> Добавить запчасть
-            </button>
+            <button class="btn btn-light mt-3"><i class="bi bi-plus-lg"></i> Добавить запчасть</button>
         </form>
     </div>
 </div>
+{% endif %}
 
 <div class="card">
-    <div class="card-header">
-        <strong>Последние складские операции</strong>
-    </div>
-
+    <div class="card-header"><strong>Последние складские операции</strong></div>
     <div class="table-responsive">
         <table class="table align-middle mb-0">
-            <thead>
-                <tr>
-                    <th>Дата</th>
-                    <th>Запчасть</th>
-                    <th>Артикул</th>
-                    <th>Операция</th>
-                    <th>Количество</th>
-                    <th>Комментарий</th>
-                </tr>
-            </thead>
-
+            <thead><tr><th>Дата</th><th>Запчасть</th><th>Артикул</th><th>Операция</th>
+                <th>Количество</th><th>Комментарий</th></tr></thead>
             <tbody>
                 {% for movement in movements %}
                 <tr>
-                    <td>{{ movement.date }}</td>
+                    <td>{{ movement.created_at|date }}</td>
                     <td>{{ movement.part_name }}</td>
                     <td>{{ movement.article }}</td>
                     <td>
                         {% if movement.type == "Поступление" %}
-                            <span class="badge bg-secondary">Поступление</span>
-                        {% else %}
-                            <span class="badge bg-warning text-dark">Списание</span>
-                        {% endif %}
+                        <span class="badge bg-secondary">Поступление</span>
+                        {% else %}<span class="badge bg-warning text-dark">Списание</span>{% endif %}
                     </td>
                     <td>{{ movement.quantity }} шт.</td>
                     <td>{{ movement.comment }}</td>
                 </tr>
                 {% else %}
-                <tr>
-                    <td colspan="6" class="text-center py-3 text-secondary">
-                        Складских операций пока нет
-                    </td>
-                </tr>
+                <tr><td colspan="6" class="text-center py-3 text-secondary">Складских операций пока нет</td></tr>
                 {% endfor %}
             </tbody>
         </table>

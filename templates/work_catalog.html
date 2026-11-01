@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}Работы и услуги — АвтоПрофи-Сервис{% endblock %}
@@ -8,9 +7,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h2 class="fw-bold mb-1">Работы и услуги</h2>
-        <p class="text-secondary mb-0">
-            Каталог услуг и стоимости обслуживания
-        </p>
+        <p class="text-secondary mb-0">Каталог хранится в Firestore</p>
     </div>
 </div>
 
@@ -20,180 +17,98 @@
     {% endfor %}
 {% endwith %}
 
-<div class="card mb-4">
-    <div class="card-body">
-        <form method="GET" class="row g-2">
-            <div class="col-md-7">
-                <input
-                    type="text"
-                    name="search"
-                    class="form-control"
-                    placeholder="Поиск по названию или описанию"
-                    value="{{ search }}"
-                >
-            </div>
-
-            <div class="col-md-3">
-                <select name="category" class="form-select">
-                    <option value="">Все категории</option>
-                    {% for category in categories %}
-                    <option value="{{ category }}"
-                        {% if selected_category == category %}selected{% endif %}>
-                        {{ category }}
-                    </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="col-md-2 d-flex gap-2">
-                <button class="btn btn-light flex-fill" type="submit">
-                    <i class="bi bi-search"></i>
-                </button>
-
-                <a href="{{ url_for('work_catalog.index') }}"
-                   class="btn btn-outline-secondary">
-                    <i class="bi bi-arrow-counterclockwise"></i>
-                </a>
-            </div>
-        </form>
-    </div>
-</div>
+<div class="card mb-4"><div class="card-body">
+    <form method="GET" class="row g-2">
+        <div class="col-md-7"><input type="text" name="search" class="form-control"
+             placeholder="Поиск по названию или описанию" value="{{ search }}"></div>
+        <div class="col-md-3"><select name="category" class="form-select">
+            <option value="">Все категории</option>
+            {% for category in categories %}
+            <option value="{{ category }}" {% if selected_category == category %}selected{% endif %}>{{ category }}</option>
+            {% endfor %}
+        </select></div>
+        <div class="col-md-2 d-flex gap-2">
+            <button class="btn btn-light flex-fill"><i class="bi bi-search"></i></button>
+            <a href="{{ url_for('work_catalog.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i></a>
+        </div>
+    </form>
+</div></div>
 
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <strong>Каталог услуг</strong>
-        <span class="text-secondary">
-            Найдено: {{ works|length }}
-        </span>
+        <strong>Каталог услуг</strong><span class="text-secondary">Найдено: {{ works|length }}</span>
     </div>
-
     <div class="table-responsive">
         <table class="table align-middle mb-0">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Название услуги</th>
-                    <th>Категория</th>
-                    <th>Описание</th>
-                    <th>Стоимость</th>
-                    <th>Время</th>
-                </tr>
-            </thead>
-
+            <thead><tr><th>ID</th><th>Название</th><th>Категория</th><th>Описание</th>
+                <th>Стоимость</th><th>Время</th><th>Операции</th></tr></thead>
             <tbody>
                 {% for work in works %}
                 <tr>
-                    <td>#{{ work.id }}</td>
-
-                    <td class="fw-bold">
-                        {{ work.name }}
-                    </td>
-
-                    <td>
-                        <span class="badge bg-secondary">
-                            {{ work.category }}
-                        </span>
-                    </td>
-
+                    <td><small>#{{ work.id[:8] }}</small></td>
+                    <td class="fw-bold">{{ work.name }}</td>
+                    <td><span class="badge bg-secondary">{{ work.category }}</span></td>
                     <td>{{ work.description }}</td>
-
-                    <td class="fw-bold">
-                        {{ "{:,.0f}".format(work.price).replace(",", " ") }} ₽
-                    </td>
-
+                    <td class="fw-bold">{{ work.price|money }}</td>
                     <td>{{ work.duration }} ч.</td>
-                </tr>
-                {% else %}
-                <tr>
-                    <td colspan="6"
-                        class="text-center py-4 text-secondary">
-                        Услуги не найдены
+                    <td>
+                        <button class="btn btn-sm btn-outline-light" data-bs-toggle="collapse"
+                                data-bs-target="#work-{{ work.id }}"><i class="bi bi-pencil"></i></button>
+                        {% if can('work_catalog.edit') %}
+                        <form method="POST" action="{{ url_for('work_catalog.delete', work_id=work.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-danger" onclick="return confirm('Удалить услугу?')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                        {% endif %}
                     </td>
                 </tr>
+                <tr class="collapse" id="work-{{ work.id }}"><td colspan="7">
+                    {% if can('work_catalog.edit') %}
+                    <form method="POST" action="{{ url_for('work_catalog.update', work_id=work.id) }}" class="row g-2 p-2">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="col-md-3"><input name="name" class="form-control" value="{{ work.name }}" required></div>
+                        <div class="col-md-3"><select name="category" class="form-select">
+                            {% for category in categories %}
+                            <option value="{{ category }}" {% if category == work.category %}selected{% endif %}>{{ category }}</option>
+                            {% endfor %}
+                        </select></div>
+                        <div class="col-md-4"><input name="description" class="form-control" value="{{ work.description }}" required></div>
+                        <div class="col-md-1"><input name="price" type="number" step="0.01" min="0.01" class="form-control" value="{{ work.price }}"></div>
+                        <div class="col-md-1"><input name="duration" type="number" step="0.1" min="0.1" class="form-control" value="{{ work.duration }}"></div>
+                        <div class="col-md-12"><button class="btn btn-light">Сохранить</button></div>
+                    </form>
+                    {% endif %}
+                </td></tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center py-4 text-secondary">Услуги не найдены</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
 
+{% if can('work_catalog.edit') %}
 <div class="card">
-    <div class="card-header">
-        <strong>Добавить новую услугу</strong>
-    </div>
-
+    <div class="card-header"><strong>Добавить новую услугу</strong></div>
     <div class="card-body">
-        <form method="POST"
-              action="{{ url_for('work_catalog.create') }}">
-
+        <form method="POST" action="{{ url_for('work_catalog.create') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="row g-3">
-
-                <div class="col-md-6">
-                    <label class="form-label">Название услуги *</label>
-                    <input
-                        type="text"
-                        name="name"
-                        class="form-control"
-                        placeholder="Например, замена свечей зажигания"
-                        required
-                    >
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label">Категория *</label>
-                    <select name="category" class="form-select" required>
-                        <option value="">Выберите категорию</option>
-
-                        {% for category in categories %}
-                        <option value="{{ category }}">
-                            {{ category }}
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-md-12">
-                    <label class="form-label">Описание *</label>
-                    <textarea
-                        name="description"
-                        class="form-control"
-                        rows="2"
-                        placeholder="Описание выполняемых работ"
-                        required
-                    ></textarea>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label">Стоимость (₽) *</label>
-                    <input
-                        type="number"
-                        name="price"
-                        class="form-control"
-                        min="1"
-                        step="1"
-                        required
-                    >
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label">Время выполнения (часы) *</label>
-                    <input
-                        type="number"
-                        name="duration"
-                        class="form-control"
-                        min="0.1"
-                        step="0.1"
-                        required
-                    >
-                </div>
-
+                <div class="col-md-6"><label class="form-label">Название *</label><input name="name" class="form-control" required></div>
+                <div class="col-md-6"><label class="form-label">Категория *</label><select name="category" class="form-select" required>
+                    <option value="">Выберите категорию</option>
+                    {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+                </select></div>
+                <div class="col-md-12"><label class="form-label">Описание *</label><textarea name="description" class="form-control" rows="2" required></textarea></div>
+                <div class="col-md-6"><label class="form-label">Стоимость (₽) *</label><input name="price" type="number" step="0.01" min="0.01" class="form-control" required></div>
+                <div class="col-md-6"><label class="form-label">Время (часы) *</label><input name="duration" type="number" step="0.1" min="0.1" class="form-control" required></div>
             </div>
-
-            <button type="submit" class="btn btn-light mt-3">
-                <i class="bi bi-plus-lg"></i>
-                Добавить услугу
-            </button>
+            <button class="btn btn-light mt-3"><i class="bi bi-plus-lg"></i> Добавить услугу</button>
         </form>
     </div>
 </div>
+{% endif %}
 
 {% endblock %}

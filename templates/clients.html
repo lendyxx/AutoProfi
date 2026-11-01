@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}Клиенты — АвтоПрофи-Сервис{% endblock %}
@@ -8,7 +7,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h2 class="fw-bold mb-1">Клиенты</h2>
-        <p class="text-secondary mb-0">Управление клиентской базой автосервиса</p>
+        <p class="text-secondary mb-0">Клиентская база хранится в Firestore</p>
     </div>
 </div>
 
@@ -21,20 +20,10 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="d-flex gap-2">
-            <input
-                type="text"
-                name="search"
-                class="form-control"
-                placeholder="Поиск по имени, телефону или email"
-                value="{{ search }}"
-            >
-            <button class="btn btn-light" type="submit">
-                <i class="bi bi-search"></i> Найти
-            </button>
-            <a href="{{ url_for('clients.index') }}"
-               class="btn btn-outline-secondary">
-                Сбросить
-            </a>
+            <input type="text" name="search" class="form-control"
+                   placeholder="Поиск по имени, телефону или email" value="{{ search }}">
+            <button class="btn btn-light" type="submit"><i class="bi bi-search"></i> Найти</button>
+            <a href="{{ url_for('clients.index') }}" class="btn btn-outline-secondary">Сбросить</a>
         </form>
     </div>
 </div>
@@ -44,77 +33,73 @@
         <strong>Клиентская база</strong>
         <span class="text-secondary">Всего: {{ clients|length }}</span>
     </div>
-
     <div class="table-responsive">
         <table class="table align-middle mb-0">
             <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>Клиент</th>
-                    <th>Телефон</th>
-                    <th>Email</th>
-                    <th>Автомобили</th>
-                    <th>Дата регистрации</th>
+                    <th>ID</th><th>Клиент</th><th>Телефон</th><th>Email</th>
+                    <th>Дата</th><th>Операции</th>
                 </tr>
             </thead>
-
             <tbody>
                 {% for client in clients %}
                 <tr>
-                    <td>#{{ client.id }}</td>
+                    <td><small>#{{ client.id[:8] }}</small></td>
                     <td class="fw-bold">{{ client.name }}</td>
                     <td>{{ client.phone }}</td>
                     <td>{{ client.email or "—" }}</td>
+                    <td>{{ client.created_at|date }}</td>
                     <td>
-                        {% for car in client.cars %}
-                            <span class="badge bg-secondary">{{ car }}</span>
-                        {% else %}
-                            —
-                        {% endfor %}
+                        <button class="btn btn-sm btn-outline-light"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#client-{{ client.id }}">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        {% if can('clients.edit') %}
+                        <form method="POST" action="{{ url_for('clients.delete', client_id=client.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-danger"
+                                    onclick="return confirm('Удалить клиента?')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                        {% endif %}
                     </td>
-                    <td>{{ client.date }}</td>
+                </tr>
+                <tr class="collapse" id="client-{{ client.id }}">
+                    <td colspan="6">
+                        <form method="POST" action="{{ url_for('clients.update', client_id=client.id) }}" class="row g-2 p-2">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="col-md-4"><input name="name" class="form-control" value="{{ client.name }}" required></div>
+                            <div class="col-md-3"><input name="phone" class="form-control" value="{{ client.phone }}" required></div>
+                            <div class="col-md-3"><input name="email" type="email" class="form-control" value="{{ client.email or '' }}"></div>
+                            <div class="col-md-2"><button class="btn btn-light w-100">Сохранить</button></div>
+                        </form>
+                    </td>
                 </tr>
                 {% else %}
-                <tr>
-                    <td colspan="6" class="text-center py-4 text-secondary">
-                        Клиенты не найдены
-                    </td>
-                </tr>
+                <tr><td colspan="6" class="text-center py-4 text-secondary">Клиенты не найдены</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
 
+{% if can('clients.edit') %}
 <div class="card">
-    <div class="card-header">
-        <strong>Добавить клиента</strong>
-    </div>
-
+    <div class="card-header"><strong>Добавить клиента</strong></div>
     <div class="card-body">
         <form method="POST" action="{{ url_for('clients.create') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">ФИО *</label>
-                    <input name="name" class="form-control" required>
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label">Телефон *</label>
-                    <input name="phone" class="form-control" required>
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label">Email</label>
-                    <input name="email" type="email" class="form-control">
-                </div>
+                <div class="col-md-4"><label class="form-label">ФИО *</label><input name="name" class="form-control" required></div>
+                <div class="col-md-4"><label class="form-label">Телефон *</label><input name="phone" class="form-control" required></div>
+                <div class="col-md-4"><label class="form-label">Email</label><input name="email" type="email" class="form-control"></div>
             </div>
-
-            <button class="btn btn-light mt-3" type="submit">
-                <i class="bi bi-plus-lg"></i> Добавить клиента
-            </button>
+            <button class="btn btn-light mt-3"><i class="bi bi-plus-lg"></i> Добавить клиента</button>
         </form>
     </div>
 </div>
+{% endif %}
 
 {% endblock %}

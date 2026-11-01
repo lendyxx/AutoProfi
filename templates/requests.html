@@ -35,16 +35,7 @@
         <div class="col-md-3">
             <select name="status" class="form-select">
                 <option value="">Все статусы</option>
-                {% for item in [
-                    "Новая",
-                    "На диагностике",
-                    "Ожидает согласования",
-                    "Согласована",
-                    "В работе",
-                    "Готово",
-                    "Выдано",
-                    "Отменена"
-                ] %}
+                {% for item in statuses %}
                     <option value="{{ item }}"
                         {% if selected_status == item %}selected{% endif %}>
                         {{ item }}
@@ -82,7 +73,7 @@
                         <td class="fw-bold">
     <a href="{{ url_for('requests.detail', request_id=item.id) }}"
        class="text-decoration-none">
-        #{{ item.id }}
+        #{{ item.display_id }}
     </a>
 </td>
                         <td>

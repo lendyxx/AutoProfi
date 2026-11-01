@@ -1,242 +1,159 @@
-
 from flask import (
     Blueprint,
+    abort,
+    flash,
+    redirect,
     render_template,
     request,
-    redirect,
-    url_for,
-    flash
+    url_for
 )
 
-parts_bp = Blueprint(
-    "parts",
-    __name__,
-    url_prefix="/parts"
-)
+from app import repository, security, validation
 
-parts_data = [
-    {
-        "id": 1,
-        "name": "Масляный фильтр",
-        "article": "OF-1001",
-        "category": "Фильтры",
-        "quantity": 25,
-        "min_quantity": 5,
-        "purchase_price": 450,
-        "sale_price": 750
-    },
-    {
-        "id": 2,
-        "name": "Тормозные колодки передние",
-        "article": "BR-2045",
-        "category": "Тормозная система",
-        "quantity": 3,
-        "min_quantity": 5,
-        "purchase_price": 1800,
-        "sale_price": 2600
-    },
-    {
-        "id": 3,
-        "name": "Воздушный фильтр",
-        "article": "AF-3012",
-        "category": "Фильтры",
-        "quantity": 18,
-        "min_quantity": 5,
-        "purchase_price": 500,
-        "sale_price": 850
-    },
-    {
-        "id": 4,
-        "name": "Свеча зажигания",
-        "article": "SP-4020",
-        "category": "Двигатель",
-        "quantity": 4,
-        "min_quantity": 8,
-        "purchase_price": 350,
-        "sale_price": 600
-    },
-    {
-        "id": 5,
-        "name": "Тормозная жидкость",
-        "article": "BF-5010",
-        "category": "Тормозная система",
-        "quantity": 12,
-        "min_quantity": 3,
-        "purchase_price": 650,
-        "sale_price": 950
-    }
+parts_bp = Blueprint("parts", __name__, url_prefix="/parts")
+
+CATEGORIES = [
+    "Фильтры", "Тормозная система", "Двигатель", "Подвеска",
+    "Электрика", "Трансмиссия", "Расходные материалы", "Другое"
 ]
-
-parts_categories = [
-    "Фильтры",
-    "Тормозная система",
-    "Двигатель",
-    "Подвеска",
-    "Электрика",
-    "Трансмиссия",
-    "Расходные материалы",
-    "Другое"
-]
-
-stock_movements = []
-
-
-def add_movement(part, movement_type, quantity, comment):
-    stock_movements.insert(0, {
-        "id": len(stock_movements) + 1,
-        "part_name": part["name"],
-        "article": part["article"],
-        "type": movement_type,
-        "quantity": quantity,
-        "comment": comment,
-        "date": "16.11.2026"
-    })
 
 
 @parts_bp.route("/")
+@security.require_action("parts.view")
 def index():
     search = request.args.get("search", "").strip().lower()
-    selected_category = request.args.get("category", "")
+    category = request.args.get("category", "")
     stock_filter = request.args.get("stock", "")
-
-    filtered = parts_data
+    items = list(repository.docs("parts"))
 
     if search:
-        filtered = [
-            part for part in filtered
-            if search in part["name"].lower()
-            or search in part["article"].lower()
+        items = [
+            item for item in items
+            if search in str(item.get("name", "")).lower()
+            or search in str(item.get("article", "")).lower()
         ]
-
-    if selected_category:
-        filtered = [
-            part for part in filtered
-            if part["category"] == selected_category
-        ]
-
+    if category:
+        items = [item for item in items if item.get("category") == category]
     if stock_filter == "low":
-        filtered = [
-            part for part in filtered
-            if part["quantity"] <= part["min_quantity"]
-        ]
+        items = [item for item in items
+                 if int(item.get("quantity", 0)) <= int(item.get("min_quantity", 0))]
     elif stock_filter == "available":
-        filtered = [
-            part for part in filtered
-            if part["quantity"] > part["min_quantity"]
-        ]
+        items = [item for item in items
+                 if int(item.get("quantity", 0)) > int(item.get("min_quantity", 0))]
 
     return render_template(
         "parts.html",
-        parts=filtered,
-        categories=parts_categories,
-        selected_category=selected_category,
+        parts=items,
+        categories=CATEGORIES,
+        selected_category=category,
         stock_filter=stock_filter,
         search=search,
-        movements=stock_movements[:10],
-        total_parts=len(parts_data),
+        movements=repository.list_stock_movements(10),
+        total_parts=len(items),
         low_stock=sum(
-            1 for part in parts_data
-            if part["quantity"] <= part["min_quantity"]
+            1 for item in items
+            if int(item.get("quantity", 0)) <= int(item.get("min_quantity", 0))
         ),
-        total_quantity=sum(part["quantity"] for part in parts_data)
+        total_quantity=sum(int(item.get("quantity", 0)) for item in items)
     )
 
 
-@parts_bp.route("/create", methods=["POST"])
-def create():
+def _form_data():
     name = request.form.get("name", "").strip()
     article = request.form.get("article", "").strip().upper()
     category = request.form.get("category", "")
-    quantity = request.form.get("quantity", type=int)
-    min_quantity = request.form.get("min_quantity", type=int)
-    purchase_price = request.form.get("purchase_price", type=int)
-    sale_price = request.form.get("sale_price", type=int)
+    if len(name) < 2 or not article or category not in CATEGORIES:
+        raise ValueError("Заполните обязательные поля и выберите категорию")
 
-    if (
-        not name or not article or not category
-        or quantity is None or min_quantity is None
-        or purchase_price is None or sale_price is None
-    ):
-        flash("Заполните все обязательные поля", "danger")
-        return redirect(url_for("parts.index"))
-
-    if category not in parts_categories:
-        flash("Выберите корректную категорию", "danger")
-        return redirect(url_for("parts.index"))
-
-    if (
-        quantity < 0 or min_quantity < 0
-        or purchase_price <= 0 or sale_price <= 0
-    ):
-        flash("Проверьте количество и стоимость", "danger")
-        return redirect(url_for("parts.index"))
-
-    if any(part["article"] == article for part in parts_data):
-        flash("Запчасть с таким артикулом уже существует", "danger")
-        return redirect(url_for("parts.index"))
-
-    new_part = {
-        "id": max((part["id"] for part in parts_data), default=0) + 1,
+    purchase = validation.parse_money(request.form.get("purchase_price", ""))
+    sale = validation.parse_money(request.form.get("sale_price", ""))
+    if purchase > sale and not request.form.get("price_override"):
+        raise ValueError(
+            "Закупочная цена больше продажной. Подтвердите операцию флажком "
+            "«Принять убыток» или исправьте цены."
+        )
+    return {
         "name": name,
         "article": article,
         "category": category,
-        "quantity": quantity,
-        "min_quantity": min_quantity,
-        "purchase_price": purchase_price,
-        "sale_price": sale_price
+        "quantity": validation.parse_int(request.form.get("quantity", "")),
+        "min_quantity": validation.parse_int(request.form.get("min_quantity", "")),
+        "purchase_price": str(purchase),
+        "sale_price": str(sale)
     }
 
-    parts_data.append(new_part)
 
-    if quantity > 0:
-        add_movement(
-            new_part,
-            "Поступление",
-            quantity,
-            "Начальный остаток при добавлении запчасти"
+@parts_bp.route("/create", methods=["POST"])
+@security.require_action("parts.edit")
+def create():
+    try:
+        data = _form_data()
+    except ValueError as error:
+        flash(str(error), "danger")
+        return redirect(url_for("parts.index"))
+
+    if any(item.get("article") == data["article"] for item in repository.docs("parts")):
+        flash("Запчасть с таким артикулом уже существует", "danger")
+        return redirect(url_for("parts.index"))
+
+    data["created_at"] = repository.now_iso()
+    part_id = repository.create_doc("parts", data)
+    if data["quantity"]:
+        repository.apply_stock_movement(
+            part_id, "Поступление", data["quantity"],
+            "Начальный остаток", security.current_user()["uid"]
         )
-
-    flash("Запчасть успешно добавлена", "success")
+    flash("Запчасть добавлена", "success")
     return redirect(url_for("parts.index"))
 
 
-@parts_bp.route("/<int:part_id>/movement", methods=["POST"])
+@parts_bp.route("/<part_id>/update", methods=["POST"])
+@security.require_action("parts.edit")
+def update(part_id):
+    part = repository.get_doc("parts", part_id)
+    if not part:
+        abort(404)
+    try:
+        data = _form_data()
+    except ValueError as error:
+        flash(str(error), "danger")
+        return redirect(url_for("parts.index"))
+    if any(item.get("article") == data["article"] and item["id"] != part_id
+           for item in repository.docs("parts")):
+        flash("Запчасть с таким артикулом уже существует", "danger")
+        return redirect(url_for("parts.index"))
+    # Остаток меняется только через складские движения.
+    data.pop("quantity", None)
+    repository.update_doc("parts", part_id, data)
+    flash("Данные запчасти обновлены", "success")
+    return redirect(url_for("parts.index"))
+
+
+@parts_bp.route("/<part_id>/movement", methods=["POST"])
+@security.require_action("parts.edit")
 def movement(part_id):
-    part = next(
-        (item for item in parts_data if item["id"] == part_id),
-        None
-    )
-
-    if part is None:
-        return "Запчасть не найдена", 404
-
-    movement_type = request.form.get("type", "")
-    quantity = request.form.get("quantity", type=int)
-    comment = request.form.get("comment", "").strip()
-
-    if movement_type not in ["Поступление", "Списание"]:
-        flash("Неизвестный тип операции", "danger")
-        return redirect(url_for("parts.index"))
-
-    if quantity is None or quantity <= 0:
-        flash("Количество должно быть больше нуля", "danger")
-        return redirect(url_for("parts.index"))
-
-    if movement_type == "Списание" and quantity > part["quantity"]:
-        flash("Недостаточно запчастей на складе", "danger")
-        return redirect(url_for("parts.index"))
-
-    if movement_type == "Поступление":
-        part["quantity"] += quantity
+    if not repository.get_doc("parts", part_id):
+        abort(404)
+    try:
+        repository.apply_stock_movement(
+            part_id,
+            request.form.get("type", ""),
+            request.form.get("quantity", ""),
+            request.form.get("comment", "").strip(),
+            security.current_user()["uid"]
+        )
+    except (ValueError, LookupError) as error:
+        flash(str(error), "danger")
     else:
-        part["quantity"] -= quantity
+        flash("Складская операция выполнена", "success")
+    return redirect(url_for("parts.index"))
 
-    add_movement(
-        part,
-        movement_type,
-        quantity,
-        comment or "Без комментария"
-    )
 
-    flash("Складская операция успешно выполнена", "success")
+@parts_bp.route("/<part_id>/delete", methods=["POST"])
+@security.require_action("parts.delete")
+def delete(part_id):
+    if not repository.get_doc("parts", part_id):
+        abort(404)
+    repository.delete_doc("parts", part_id)
+    flash("Запчасть удалена", "success")
     return redirect(url_for("parts.index"))

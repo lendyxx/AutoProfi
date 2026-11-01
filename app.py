@@ -1,8 +1,10 @@
+import os
+from decimal import Decimal
 
-from flask import Flask, render_template, session, redirect, url_for, request, abort
+from flask import Flask, jsonify, render_template, request
 
-from config import Config
-
+from config import Config, validate_config
+from app import csrf, presenters, repository, security
 from app.routes.requests import requests_bp
 from app.routes.clients import clients_bp
 from app.routes.vehicles import vehicles_bp
@@ -12,137 +14,99 @@ from app.routes.employees import employees_bp
 from app.routes.reports import reports_bp
 from app.routes.auth import auth_bp
 
-
-# Создание приложения
-app = Flask(__name__)
-app.config.from_object(Config)
-
-
-# Регистрация разделов
-app.register_blueprint(requests_bp)
-app.register_blueprint(clients_bp)
-app.register_blueprint(vehicles_bp)
-app.register_blueprint(work_catalog_bp)
-app.register_blueprint(parts_bp)
-app.register_blueprint(employees_bp)
-app.register_blueprint(reports_bp)
-app.register_blueprint(auth_bp)
-
-
-# Доступ по ролям
-ROLE_ACCESS = {
-    "admin": {
-        "requests",
-        "clients",
-        "vehicles",
-        "work_catalog",
-        "parts",
-        "employees",
-        "reports"
-    },
-
-    "receptionist": {
-        "requests",
-        "clients",
-        "vehicles"
-    },
-
-    "mechanic": {
-        "requests",
-        "work_catalog"
-    },
-
-    "storekeeper": {
-        "parts"
-    },
-
-    "director": {
-        "requests",
-        "clients",
-        "vehicles",
-        "work_catalog",
-        "parts",
-        "employees",
-        "reports"
-    }
+PUBLIC_ENDPOINTS = {
+    "auth.login",
+    "auth.register",
+    "auth.create_session",
+    "auth.logout",
+    "static",
 }
 
 
-# Проверка авторизации и прав доступа
-@app.before_request
-def require_login():
+def create_app():
+    validate_config()
 
-    allowed_endpoints = {
-        "auth.login",
-        "auth.register",
-        "auth.create_session",
-        "auth.logout",
-        "static"
-    }
+    application = Flask(__name__)
+    application.config.from_object(Config)
+    application.jinja_env.filters["money"] = presenters.money
+    application.jinja_env.filters["date"] = presenters.date
 
-    endpoint = request.endpoint
+    for blueprint in (
+        requests_bp, clients_bp, vehicles_bp, work_catalog_bp,
+        parts_bp, employees_bp, reports_bp, auth_bp
+    ):
+        application.register_blueprint(blueprint)
 
-    if endpoint is None:
-        return None
-
-    if endpoint in allowed_endpoints:
-        return None
-
-    # Проверка авторизации
-    if not session.get("user_id"):
-        return redirect(url_for("auth.login"))
-
-    # Проверка доступа к разделу
-    if "." in endpoint:
-
-        section = endpoint.split(".", 1)[0]
-        role = session.get("role")
-
-        if section in ROLE_ACCESS:
-            if section not in ROLE_ACCESS.get(role, set()):
-                abort(403)
-
-    return None
-
-
-# Страница запрета доступа
-@app.errorhandler(403)
-def forbidden(error):
-    return render_template("403.html"), 403
-
-
-# Главная страница
-@app.route("/")
-def dashboard():
-
-    stats = {
-        "total_requests": 128,
-        "in_progress": 18,
-        "waiting": 7,
-        "revenue": 485000
-    }
-
-    requests = [
-        {
-            "id": "1024",
-            "client": "Александр Иванов",
-            "car": "Toyota Camry",
-            "date": "16.11.2026",
-            "status": "В работе"
+    @application.context_processor
+    def inject_helpers():
+        return {
+            "csrf_token": csrf.csrf_token,
+            "current_user": security.current_user,
+            "role_name": presenters.role_name,
+            "can": lambda action: security.can(security.current_user(), action),
         }
-    ]
 
-    return render_template(
-        "dashboard.html",
-        stats=stats,
-        requests=requests
-    )
+    @application.before_request
+    def enforce_security():
+        endpoint = request.endpoint
+        if endpoint is None or endpoint in PUBLIC_ENDPOINTS:
+            return csrf.enforce_csrf()
+
+        # Маршрут без явной проверки прав считается закрытым (deny by default).
+        view = application.view_functions.get(endpoint)
+        if view is None or not getattr(view, "_required_action", None):
+            return security.forbidden()
+
+        if security.current_user() is None:
+            return security.unauthorized()
+
+        return csrf.enforce_csrf()
+
+    @application.errorhandler(403)
+    def forbidden(error):
+        return render_template("403.html"), 403
+
+    @application.errorhandler(401)
+    def unauthorized(error):
+        if security.wants_json():
+            return jsonify({"error": "Требуется авторизация"}), 401
+        return render_template("403.html"), 401
+
+    @application.route("/")
+    @security.require_action("dashboard.view")
+    def dashboard():
+        items = [presenters.enrich_request(doc) for doc in repository.docs("requests")]
+        revenue = sum(
+            (
+                Decimal(str(item.get("total", "0")))
+                for item in items
+                if item.get("status") in ("Готово", "Выдано")
+            ),
+            Decimal("0")
+        )
+        stats = {
+            "total_requests": len(items),
+            "in_progress": sum(1 for i in items if i["status"] == "В работе"),
+            "waiting": sum(1 for i in items if i["status"] == "Ожидает согласования"),
+            "revenue": revenue,
+        }
+        items.sort(key=lambda item: item.get("created_at", ""), reverse=True)
+        return render_template(
+            "dashboard.html",
+            stats=stats,
+            requests=items[:5]
+        )
+
+    return application
 
 
-# Запуск сервера
+app = create_app()
+
+
 if __name__ == "__main__":
+    # debug включается только явной переменной окружения в локальной разработке.
     app.run(
         host="127.0.0.1",
         port=5000,
-        debug=True
+        debug=os.getenv("FLASK_DEBUG") == "1"
     )

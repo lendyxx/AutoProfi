@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>АвтоПрофи-Сервис — Авторизация</title>
 
@@ -213,7 +214,7 @@
 
             <div id="passwordHint" class="password-hint">
                 <i class="bi bi-info-circle"></i>
-                Минимум 6 символов
+                Минимум 6 символов (требование Firebase) — длина проверяется до отправки
             </div>
         </div>
 

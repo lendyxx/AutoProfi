@@ -1,19 +1,8 @@
+"""Только чтение: проверка соединения с Firestore без записи тестовых документов."""
 
-from app.firebase import db
+from app import firebase
 
-# Создаём тестовый документ
-test_ref = db.collection("system").document("connection_test")
-
-test_ref.set({
-    "status": "connected",
-    "application": "АвтоПрофи-Сервис"
-})
-
-# Читаем документ
-document = test_ref.get()
-
-if document.exists:
-    print("Firestore работает!")
-    print(document.to_dict())
-else:
-    print("Документ не найден")
+db = firebase.get_db()
+count = sum(1 for _ in db.collection("users").limit(1).stream())
+print("Firestore доступен. Проект:", firebase.get_app().project_id)
+print("Коллекция users:", "есть данные" if count else "пуста")

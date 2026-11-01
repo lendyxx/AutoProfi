@@ -1,3 +1,5 @@
+"""Ленивое подключение Firebase. Ошибка ключа возникает при первом обращении к БД,
+а не при импорте, что позволяет запускать unit-тесты без рабочего ключа."""
 
 from pathlib import Path
 
@@ -6,35 +8,37 @@ from firebase_admin import credentials, firestore, auth
 
 from config import Config
 
-
-# Определяем путь к ключу Firebase
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-credentials_path = BASE_DIR / Config.FIREBASE_CREDENTIALS
+_firebase_app = None
+_db = None
 
 
-# Проверяем наличие файла ключа
-if not credentials_path.exists():
-    raise FileNotFoundError(
-        f"Не найден ключ Firebase: {credentials_path}"
-    )
+def get_app():
+    global _firebase_app
+    if _firebase_app is None:
+        try:
+            _firebase_app = firebase_admin.get_app()
+        except ValueError:
+            path = BASE_DIR / Config.FIREBASE_CREDENTIALS
+            if not path.exists():
+                raise FileNotFoundError(
+                    f"Не найден ключ Firebase: {path}. "
+                    "Положите serviceAccountKey.json в папку firebase/ "
+                    "и укажите путь в FIREBASE_CREDENTIALS."
+                )
+            _firebase_app = firebase_admin.initialize_app(
+                credentials.Certificate(str(path))
+            )
+    return _firebase_app
 
 
-# Инициализируем Firebase
-try:
-    firebase_app = firebase_admin.get_app()
-except ValueError:
-    firebase_credentials = credentials.Certificate(
-        str(credentials_path)
-    )
-
-    firebase_app = firebase_admin.initialize_app(
-        firebase_credentials
-    )
+def get_db():
+    global _db
+    if _db is None:
+        _db = firestore.client(app=get_app())
+    return _db
 
 
-# Подключаем Firestore
-db = firestore.client(app=firebase_app)
-
-# Модуль Firebase Authentication
-firebase_auth = auth
+def get_auth():
+    return auth

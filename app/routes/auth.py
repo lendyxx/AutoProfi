@@ -1,179 +1,107 @@
-
 from flask import (
     Blueprint,
+    jsonify,
+    redirect,
     render_template,
     request,
-    jsonify,
     session,
-    redirect,
     url_for,
     current_app
 )
 
-from firebase_admin import auth, firestore
-from app.firebase import db, firebase_app
+from app import firebase, repository, security
+
+auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 
-auth_bp = Blueprint(
-    "auth",
-    __name__,
-    url_prefix="/auth"
-)
+def _bearer_token():
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    return header.split(" ", 1)[1].strip()
 
 
-# Страница входа
 @auth_bp.route("/login")
 def login():
-
-    if session.get("user_id"):
+    if security.current_user():
         return redirect(url_for("dashboard"))
-
     return render_template("login.html")
 
 
-# Регистрация нового пользователя
 @auth_bp.route("/register", methods=["POST"])
 def register():
-
-    authorization = request.headers.get("Authorization", "")
-
-    if not authorization.startswith("Bearer "):
-        return jsonify({
-            "error": "Отсутствует токен авторизации"
-        }), 401
-
-    token = authorization.split(" ", 1)[1]
+    token = _bearer_token()
+    if not token:
+        return jsonify({"error": "Отсутствует токен авторизации"}), 401
 
     try:
-        decoded_token = auth.verify_id_token(
-            token,
-            app=firebase_app
+        # Небольшой допуск: часы браузера и сервера могут расходиться на секунды.
+        decoded = firebase.get_auth().verify_id_token(
+            token, app=firebase.get_app(), clock_skew_seconds=60
         )
+        uid = decoded["uid"]
+        user_record = firebase.get_auth().get_user(uid, app=firebase.get_app())
 
-        uid = decoded_token["uid"]
-        email = decoded_token.get("email", "")
+        if repository.get_doc("users", uid):
+            return jsonify({"error": "Пользователь уже зарегистрирован"}), 409
 
-        user_record = auth.get_user(
-            uid,
-            app=firebase_app
-        )
-
-        name = user_record.display_name or "Новый пользователь"
-
-        user_ref = db.collection("users").document(uid)
-        user_doc = user_ref.get()
-
-        # Не перезаписываем существующую учётную запись
-        if user_doc.exists:
-            return jsonify({
-                "error": "Пользователь уже зарегистрирован"
-            }), 409
-
-        user_ref.set({
+        # Роль назначается только здесь и только "user". Клиент не может её передать.
+        repository.set_doc("users", uid, {
             "uid": uid,
-            "name": name,
-            "email": email,
+            "name": (user_record.display_name or "Новый пользователь")[:100],
+            "email": decoded.get("email", ""),
             "role": "user",
             "active": True,
-            "created_at": firestore.SERVER_TIMESTAMP
+            "phone": "",
+            "created_at": repository.now_iso()
         })
-
-        return jsonify({
-            "success": True,
-            "message": "Регистрация прошла успешно"
-        }), 201
+        return jsonify({"success": True, "role": "user"}), 201
 
     except Exception:
-        current_app.logger.exception(
-            "Ошибка регистрации пользователя"
-        )
-
-        return jsonify({
-            "error": "Не удалось зарегистрировать пользователя"
-        }), 500
+        current_app.logger.exception("Ошибка регистрации пользователя")
+        return jsonify({"error": "Не удалось зарегистрировать пользователя"}), 500
 
 
-# Создание Flask-сессии после входа
 @auth_bp.route("/session", methods=["POST"])
 def create_session():
-
-    authorization = request.headers.get("Authorization", "")
-
-    if not authorization.startswith("Bearer "):
-        return jsonify({
-            "error": "Отсутствует токен авторизации"
-        }), 401
-
-    token = authorization.split(" ", 1)[1]
+    token = _bearer_token()
+    if not token:
+        return jsonify({"error": "Отсутствует токен авторизации"}), 401
 
     try:
-        decoded_token = auth.verify_id_token(
-            token,
-            app=firebase_app
+        # Небольшой допуск: часы браузера и сервера могут расходиться на секунды.
+        decoded = firebase.get_auth().verify_id_token(
+            token, app=firebase.get_app(), clock_skew_seconds=60
         )
+        uid = decoded["uid"]
+        profile = repository.get_doc("users", uid)
 
-        uid = decoded_token["uid"]
+        if not profile:
+            return jsonify({"error": "Профиль пользователя не найден"}), 403
+        if profile.get("active") is not True:
+            return jsonify({"error": "Учётная запись заблокирована"}), 403
+        if profile.get("role") not in security.ROLE_NAMES:
+            return jsonify({"error": "Роль пользователя не настроена"}), 403
 
-        user_document = (
-            db.collection("users")
-            .document(uid)
-            .get()
-        )
-
-        if not user_document.exists:
-            return jsonify({
-                "error": "Профиль пользователя не найден"
-            }), 403
-
-        user_data = user_document.to_dict()
-
-        if user_data.get("active") is not True:
-            return jsonify({
-                "error": "Учётная запись отключена"
-            }), 403
-
-        role = user_data.get("role")
-
-        allowed_roles = {
-            "admin",
-            "receptionist",
-            "mechanic",
-            "storekeeper",
-            "director",
-            "user"
-        }
-
-        if role not in allowed_roles:
-            return jsonify({
-                "error": "Роль пользователя не настроена"
-            }), 403
+        # Блокировка в Firebase Authentication тоже запрещает вход.
+        if firebase.get_auth().get_user(uid, app=firebase.get_app()).disabled:
+            return jsonify({"error": "Учётная запись заблокирована"}), 403
 
         session.clear()
-
+        session.permanent = True
         session["user_id"] = uid
-        session["email"] = decoded_token.get("email", "")
-        session["name"] = user_data.get("name", "")
-        session["role"] = role
+        session["role"] = profile["role"]
+        session["email"] = decoded.get("email", "")
+        session["name"] = profile.get("name", "")
 
-        return jsonify({
-            "success": True,
-            "role": role
-        })
+        return jsonify({"success": True, "role": profile["role"]})
 
     except Exception:
-        current_app.logger.exception(
-            "Ошибка создания пользовательской сессии"
-        )
-
-        return jsonify({
-            "error": "Не удалось проверить авторизацию"
-        }), 401
+        current_app.logger.exception("Ошибка создания сессии")
+        return jsonify({"error": "Не удалось проверить авторизацию"}), 401
 
 
-# Выход из системы
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
-
     session.clear()
-
     return redirect(url_for("auth.login"))

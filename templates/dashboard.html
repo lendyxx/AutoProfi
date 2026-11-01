@@ -11,9 +11,11 @@
         <p>Добро пожаловать! Вот что происходит в вашем автосервисе.</p>
     </div>
 
-    <button class="btn btn-primary">
+    {% if can('requests.create') %}
+    <a href="{{ url_for('requests.create') }}" class="btn btn-primary">
         <i class="bi bi-plus-lg"></i> Новая заявка
-    </button>
+    </a>
+    {% endif %}
 </div>
 
 <div class="row g-3 mb-4">
@@ -57,8 +59,8 @@
                 <span>Выручка за месяц</span>
                 <div class="stat-icon green"><i class="bi bi-wallet2"></i></div>
             </div>
-            <h2>{{ "{:,.0f}".format(stats.revenue).replace(",", " ") }} ₽</h2>
-            <small>Демонстрационные данные</small>
+            <h2>{{ stats.revenue|money }}</h2>
+            <small>По закрытым заявкам из Firestore</small>
         </div>
     </div>
 
@@ -73,7 +75,9 @@
                     <h5>Последние заявки</h5>
                     <p>Недавно созданные обращения клиентов</p>
                 </div>
-                <button class="btn btn-light btn-sm">Все заявки</button>
+                {% if can('requests.view') %}
+                <a href="{{ url_for('requests.index') }}" class="btn btn-light btn-sm">Все заявки</a>
+                {% endif %}
             </div>
 
             <div class="table-responsive">
@@ -90,7 +94,7 @@
                     <tbody>
                         {% for request in requests %}
                         <tr>
-                            <td><strong>#{{ request.id }}</strong></td>
+                            <td><strong>#{{ request.display_id }}</strong></td>
                             <td>{{ request.client }}</td>
                             <td>{{ request.car }}</td>
                             <td>{{ request.date }}</td>
@@ -104,6 +108,12 @@
                                 {% else %}
                                     <span class="status diagnostic">{{ request.status }}</span>
                                 {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">
+                                Заявок пока нет
                             </td>
                         </tr>
                         {% endfor %}
@@ -133,16 +143,16 @@
             <div class="service-item">
                 <span class="service-dot orange-dot"></span>
                 <div>
-                    <strong>Firebase</strong>
-                    <small>Ожидает подключения</small>
+                    <strong>Firebase Firestore</strong>
+                    <small>Подключено, данные сохраняются</small>
                 </div>
             </div>
 
             <div class="service-item">
                 <span class="service-dot blue-dot"></span>
                 <div>
-                    <strong>Демонстрационные данные</strong>
-                    <small>Тестовый режим</small>
+                    <strong>Постоянное хранилище</strong>
+                    <small>Данные не теряются при перезапуске</small>
                 </div>
             </div>
         </div>

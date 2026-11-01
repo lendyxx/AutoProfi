@@ -1,65 +1,70 @@
-
 {% extends "base.html" %}
 
 {% block content %}
 
 <div class="mb-4">
     <h2 class="fw-bold">Новая заявка</h2>
-    <p class="text-muted">Заполните информацию о клиенте и автомобиле</p>
+    <p class="text-muted">Клиент, автомобиль и исполнитель выбираются из справочников Firestore</p>
 </div>
 
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+    {% endfor %}
+{% endwith %}
+
 <form method="POST" class="card border-0 shadow-sm p-4">
-
-    <h5 class="mb-3">Информация о клиенте</h5>
-
-    <div class="row g-3">
-        <div class="col-md-6">
-            <label class="form-label">ФИО клиента *</label>
-            <input name="client" class="form-control" required>
-        </div>
-
-        <div class="col-md-6">
-            <label class="form-label">Телефон *</label>
-            <input name="phone" class="form-control" required>
-        </div>
-    </div>
-
-    <hr class="my-4">
-
-    <h5 class="mb-3">Информация об автомобиле</h5>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
     <div class="row g-3">
         <div class="col-md-6">
-            <label class="form-label">Марка и модель *</label>
-            <input name="car" class="form-control" required>
+            <label class="form-label">Клиент *</label>
+            <select name="client_id" class="form-select" required>
+                <option value="">Выберите клиента</option>
+                {% for client in clients %}
+                <option value="{{ client.id }}">{{ client.name }} — {{ client.phone }}</option>
+                {% endfor %}
+            </select>
         </div>
 
         <div class="col-md-6">
-            <label class="form-label">Государственный номер</label>
-            <input name="plate" class="form-control">
+            <label class="form-label">Автомобиль *</label>
+            <select name="vehicle_id" class="form-select" required>
+                <option value="">Выберите автомобиль</option>
+                {% for vehicle in vehicles %}
+                <option value="{{ vehicle.id }}">
+                    {{ vehicle.brand }} {{ vehicle.model }} · {{ vehicle.plate }} · {{ vehicle.owner }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-md-6">
+            <label class="form-label">Исполнитель (механик)</label>
+            <select name="assignee_id" class="form-select">
+                <option value="">Не назначен</option>
+                {% for mechanic in mechanics %}
+                <option value="{{ mechanic.id }}">{{ mechanic.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-md-12">
+            <label class="form-label">Описание проблемы *</label>
+            <textarea name="problem" class="form-control" rows="4" minlength="5" required></textarea>
         </div>
     </div>
 
-    <hr class="my-4">
-
-    <h5 class="mb-3">Информация о неисправности</h5>
-
-    <div class="mb-4">
-        <label class="form-label">Описание проблемы *</label>
-        <textarea name="problem" class="form-control" rows="4" required></textarea>
+    {% if not clients or not vehicles %}
+    <div class="alert alert-warning mt-3 mb-0">
+        Сначала добавьте клиента и автомобиль в соответствующих разделах.
     </div>
+    {% endif %}
 
-    <div class="d-flex gap-2">
-        <button type="submit" class="btn btn-primary">
-            Создать заявку
-        </button>
-
-        <a href="{{ url_for('requests.index') }}"
-           class="btn btn-outline-secondary">
-            Отмена
-        </a>
+    <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn btn-primary">Создать заявку</button>
+        <a href="{{ url_for('requests.index') }}" class="btn btn-outline-secondary">Отмена</a>
     </div>
-
 </form>
 
 {% endblock %}

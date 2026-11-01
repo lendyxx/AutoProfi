@@ -1,166 +1,116 @@
+"""Сотрудники = реальные учётные записи Firebase из коллекции users."""
 
 from flask import (
     Blueprint,
+    abort,
+    flash,
+    redirect,
     render_template,
     request,
-    redirect,
-    url_for,
-    flash
+    url_for
 )
 
-employees_bp = Blueprint(
-    "employees",
-    __name__,
-    url_prefix="/employees"
-)
+from app import firebase, repository, security
 
-roles = [
-    "Администратор",
-    "Приёмщик",
-    "Механик",
-    "Кладовщик",
-    "Директор"
-]
+employees_bp = Blueprint("employees", __name__, url_prefix="/employees")
 
-employees_data = [
-    {
-        "id": 1,
-        "name": "Александр Иванов",
-        "phone": "+7 900 111-22-33",
-        "email": "admin@autoprofi.ru",
-        "position": "Администратор",
-        "status": "Активен"
-    },
-    {
-        "id": 2,
-        "name": "Андрей Соколов",
-        "phone": "+7 900 222-33-44",
-        "email": "mechanic@autoprofi.ru",
-        "position": "Механик",
-        "status": "Активен"
-    },
-    {
-        "id": 3,
-        "name": "Иван Петров",
-        "phone": "+7 900 333-44-55",
-        "email": "warehouse@autoprofi.ru",
-        "position": "Кладовщик",
-        "status": "Активен"
-    },
-    {
-        "id": 4,
-        "name": "Дмитрий Смирнов",
-        "phone": "+7 900 444-55-66",
-        "email": "manager@autoprofi.ru",
-        "position": "Приёмщик",
-        "status": "Активен"
-    },
-    {
-        "id": 5,
-        "name": "Сергей Петров",
-        "phone": "+7 900 555-66-77",
-        "email": "director@autoprofi.ru",
-        "position": "Директор",
-        "status": "Активен"
-    }
-]
+ROLE_CODES = [role for role in security.ROLE_NAMES if role != "user"]
 
 
 @employees_bp.route("/")
+@security.require_action("employees.view")
 def index():
     search = request.args.get("search", "").strip().lower()
-    selected_role = request.args.get("role", "")
-    selected_status = request.args.get("status", "")
+    role = request.args.get("role", "")
+    status = request.args.get("status", "")
 
-    filtered = employees_data
-
+    items = [
+        item for item in repository.docs("users")
+        if item.get("role") in security.STAFF_ROLES
+    ]
     if search:
-        filtered = [
-            employee for employee in filtered
-            if search in employee["name"].lower()
-            or search in employee["phone"].lower()
-            or search in employee["email"].lower()
+        items = [
+            item for item in items
+            if any(search in str(item.get(field, "")).lower()
+                   for field in ("name", "email", "phone"))
         ]
-
-    if selected_role:
-        filtered = [
-            employee for employee in filtered
-            if employee["position"] == selected_role
-        ]
-
-    if selected_status:
-        filtered = [
-            employee for employee in filtered
-            if employee["status"] == selected_status
-        ]
+    if role:
+        items = [item for item in items if item.get("role") == role]
+    if status:
+        items = [item for item in items
+                 if ("Активен" if item.get("active") else "Неактивен") == status]
 
     return render_template(
         "employees.html",
-        employees=filtered,
-        roles=roles,
+        employees=items,
+        roles=ROLE_CODES,
+        role_names=security.ROLE_NAMES,
         search=search,
-        selected_role=selected_role,
-        selected_status=selected_status,
-        total_employees=len(employees_data),
-        active_employees=sum(
-            1 for employee in employees_data
-            if employee["status"] == "Активен"
-        )
+        selected_role=role,
+        selected_status=status,
+        total_employees=len(items),
+        active_employees=sum(1 for item in items if item.get("active"))
     )
 
 
-@employees_bp.route("/create", methods=["POST"])
-def create():
-    name = request.form.get("name", "").strip()
-    phone = request.form.get("phone", "").strip()
-    email = request.form.get("email", "").strip()
-    position = request.form.get("position", "")
+def _last_active_admin(uid):
+    admins = [
+        item for item in repository.docs("users")
+        if item.get("role") == "admin" and item.get("active") is True
+    ]
+    return len(admins) == 1 and admins[0]["id"] == uid
 
-    if not all([name, phone, position]):
-        flash("Заполните обязательные поля", "danger")
+
+@employees_bp.route("/<uid>/role", methods=["POST"])
+@security.require_action("employees.manage")
+def change_role(uid):
+    profile = repository.get_doc("users", uid)
+    if not profile:
+        abort(404)
+    role = request.form.get("role", "")
+    if role not in security.ROLE_NAMES:
+        flash("Некорректная роль", "danger")
         return redirect(url_for("employees.index"))
 
-    if position not in roles:
-        flash("Выберите корректную должность", "danger")
+    # Нельзя снять роль у последнего действующего администратора.
+    if (profile.get("role") == "admin" and profile.get("active") is True
+            and role != "admin" and _last_active_admin(uid)):
+        flash("Нельзя изменить роль последнего активного администратора", "danger")
         return redirect(url_for("employees.index"))
 
-    if any(
-        employee["email"].lower() == email.lower()
-        for employee in employees_data if email
-    ):
-        flash("Сотрудник с таким email уже существует", "danger")
-        return redirect(url_for("employees.index"))
-
-    employees_data.append({
-        "id": max((e["id"] for e in employees_data), default=0) + 1,
-        "name": name,
-        "phone": phone,
-        "email": email,
-        "position": position,
-        "status": "Активен"
-    })
-
-    flash("Сотрудник успешно добавлен", "success")
+    repository.update_doc("users", uid, {"role": role})
+    flash("Роль сотрудника обновлена", "success")
     return redirect(url_for("employees.index"))
 
 
-@employees_bp.route("/<int:employee_id>/status", methods=["POST"])
-def change_status(employee_id):
-    employee = next(
-        (e for e in employees_data if e["id"] == employee_id),
-        None
-    )
+@employees_bp.route("/<uid>/status", methods=["POST"])
+@security.require_action("employees.manage")
+def change_status(uid):
+    profile = repository.get_doc("users", uid)
+    if not profile:
+        abort(404)
 
-    if employee is None:
-        return "Сотрудник не найден", 404
-
-    new_status = request.form.get("status", "")
-
-    if new_status not in ["Активен", "Неактивен"]:
-        flash("Некорректный статус", "danger")
+    active = request.form.get("active") == "1"
+    if not active and profile.get("role") == "admin" and _last_active_admin(uid):
+        flash("Нельзя заблокировать последнего активного администратора", "danger")
+        return redirect(url_for("employees.index"))
+    if not active and uid == security.current_user()["uid"]:
+        flash("Нельзя заблокировать собственную учётную запись", "danger")
         return redirect(url_for("employees.index"))
 
-    employee["status"] = new_status
-
+    # Синхронизация с Firebase Authentication:disabled запрещает вход на уровне Firebase.
+    firebase.get_auth().update_user(uid, disabled=not active, app=firebase.get_app())
+    repository.update_doc("users", uid, {"active": active})
     flash("Статус сотрудника обновлён", "success")
+    return redirect(url_for("employees.index"))
+
+
+@employees_bp.route("/<uid>/phone", methods=["POST"])
+@security.require_action("employees.manage")
+def update_phone(uid):
+    if not repository.get_doc("users", uid):
+        abort(404)
+    phone = request.form.get("phone", "").strip()
+    repository.update_doc("users", uid, {"phone": phone})
+    flash("Телефон обновлён", "success")
     return redirect(url_for("employees.index"))

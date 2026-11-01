@@ -1,140 +1,101 @@
-
 from flask import (
     Blueprint,
+    abort,
+    flash,
+    redirect,
     render_template,
     request,
-    redirect,
-    url_for,
-    flash
+    url_for
 )
 
-work_catalog_bp = Blueprint(
-    "work_catalog",
-    __name__,
-    url_prefix="/work-catalog"
-)
+from app import repository, security, validation
 
-work_data = [
-    {
-        "id": 1,
-        "name": "Замена моторного масла",
-        "category": "Двигатель",
-        "description": "Слив старого и залив нового моторного масла",
-        "price": 1500,
-        "duration": 1.0
-    },
-    {
-        "id": 2,
-        "name": "Замена тормозных колодок",
-        "category": "Тормозная система",
-        "description": "Замена передних или задних тормозных колодок",
-        "price": 2500,
-        "duration": 1.5
-    },
-    {
-        "id": 3,
-        "name": "Диагностика подвески",
-        "category": "Ходовая часть",
-        "description": "Проверка состояния элементов подвески",
-        "price": 1200,
-        "duration": 1.0
-    },
-    {
-        "id": 4,
-        "name": "Компьютерная диагностика",
-        "category": "Электрика",
-        "description": "Считывание и анализ ошибок электронных систем",
-        "price": 1800,
-        "duration": 1.0
-    },
-    {
-        "id": 5,
-        "name": "Замена воздушного фильтра",
-        "category": "Двигатель",
-        "description": "Демонтаж старого и установка нового фильтра",
-        "price": 700,
-        "duration": 0.5
-    },
-    {
-        "id": 6,
-        "name": "Развал-схождение",
-        "category": "Ходовая часть",
-        "description": "Проверка и регулировка углов установки колёс",
-        "price": 3000,
-        "duration": 1.5
-    }
-]
+work_catalog_bp = Blueprint("work_catalog", __name__, url_prefix="/work-catalog")
 
-categories = [
-    "Двигатель",
-    "Тормозная система",
-    "Ходовая часть",
-    "Электрика",
-    "Трансмиссия",
-    "Кузовные работы",
-    "Другое"
+CATEGORIES = [
+    "Двигатель", "Тормозная система", "Ходовая часть", "Электрика",
+    "Трансмиссия", "Кузовные работы", "Другое"
 ]
 
 
 @work_catalog_bp.route("/")
+@security.require_action("work_catalog.view")
 def index():
     search = request.args.get("search", "").strip().lower()
-    selected_category = request.args.get("category", "")
-
-    filtered = work_data
-
+    category = request.args.get("category", "")
+    items = list(repository.docs("work_catalog"))
     if search:
-        filtered = [
-            work for work in filtered
-            if search in work["name"].lower()
-            or search in work["description"].lower()
+        items = [
+            item for item in items
+            if search in str(item.get("name", "")).lower()
+            or search in str(item.get("description", "")).lower()
         ]
-
-    if selected_category:
-        filtered = [
-            work for work in filtered
-            if work["category"] == selected_category
-        ]
-
+    if category:
+        items = [item for item in items if item.get("category") == category]
     return render_template(
         "work_catalog.html",
-        works=filtered,
-        categories=categories,
-        selected_category=selected_category,
+        works=items,
+        categories=CATEGORIES,
+        selected_category=category,
         search=search
     )
 
 
-@work_catalog_bp.route("/create", methods=["POST"])
-def create():
+def _form_data():
     name = request.form.get("name", "").strip()
     category = request.form.get("category", "")
     description = request.form.get("description", "").strip()
-    price = request.form.get("price", type=int)
-    duration = request.form.get("duration", type=float)
-
-    if not all([name, category, description, price, duration]):
-        flash("Заполните все обязательные поля", "danger")
-        return redirect(url_for("work_catalog.index"))
-
-    if category not in categories:
-        flash("Выберите корректную категорию", "danger")
-        return redirect(url_for("work_catalog.index"))
-
-    if price <= 0 or duration <= 0:
-        flash("Цена и время выполнения должны быть больше нуля", "danger")
-        return redirect(url_for("work_catalog.index"))
-
-    new_work = {
-        "id": max((work["id"] for work in work_data), default=0) + 1,
+    if len(name) < 2 or not description or category not in CATEGORIES:
+        raise ValueError("Заполните все обязательные поля и выберите категорию")
+    try:
+        duration = float(str(request.form.get("duration", "")).replace(",", "."))
+    except ValueError:
+        raise ValueError("Некорректное время выполнения")
+    if duration <= 0 or duration > 200:
+        raise ValueError("Время выполнения должно быть от 0.1 до 200 часов")
+    return {
         "name": name,
         "category": category,
         "description": description,
-        "price": price,
+        "price": str(validation.parse_money(request.form.get("price", ""))),
         "duration": duration
     }
 
-    work_data.append(new_work)
 
-    flash("Услуга успешно добавлена", "success")
+@work_catalog_bp.route("/create", methods=["POST"])
+@security.require_action("work_catalog.edit")
+def create():
+    try:
+        data = _form_data()
+    except ValueError as error:
+        flash(str(error), "danger")
+        return redirect(url_for("work_catalog.index"))
+    data["created_at"] = repository.now_iso()
+    repository.create_doc("work_catalog", data)
+    flash("Услуга добавлена", "success")
+    return redirect(url_for("work_catalog.index"))
+
+
+@work_catalog_bp.route("/<work_id>/update", methods=["POST"])
+@security.require_action("work_catalog.edit")
+def update(work_id):
+    if not repository.get_doc("work_catalog", work_id):
+        abort(404)
+    try:
+        data = _form_data()
+    except ValueError as error:
+        flash(str(error), "danger")
+        return redirect(url_for("work_catalog.index"))
+    repository.update_doc("work_catalog", work_id, data)
+    flash("Услуга обновлена", "success")
+    return redirect(url_for("work_catalog.index"))
+
+
+@work_catalog_bp.route("/<work_id>/delete", methods=["POST"])
+@security.require_action("work_catalog.edit")
+def delete(work_id):
+    if not repository.get_doc("work_catalog", work_id):
+        abort(404)
+    repository.delete_doc("work_catalog", work_id)
+    flash("Услуга удалена", "success")
     return redirect(url_for("work_catalog.index"))
