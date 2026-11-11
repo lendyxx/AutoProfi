@@ -23,7 +23,7 @@
     --green: #35c77a;
     --red: #ef6464;
 
-    --radius: 13px;
+    --radius: 10px;
     --sidebar-width: 265px;
 }
 
@@ -81,9 +81,7 @@ p {
 .main-content {
     min-height: 100vh;
     margin-left: var(--sidebar-width);
-    background:
-        radial-gradient(ellipse at 80% 0%, #171717 0%, transparent 35%),
-        var(--bg);
+    background: var(--bg);
 }
 
 /* БОКОВОЕ МЕНЮ */
@@ -329,16 +327,15 @@ p {
     top: 0;
     z-index: 900;
 
-    min-height: 84px;
-    padding: 0 35px;
+    min-height: 68px;
+    padding: 0 28px;
 
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 20px;
 
-    background: #0d0d0deF;
-    backdrop-filter: blur(16px);
+    background: var(--topbar);
     border-bottom: 1px solid var(--border-light);
 }
 
@@ -568,7 +565,7 @@ p {
     max-width: 1700px;
     min-height: calc(100vh - 145px);
     margin: 0 auto;
-    padding: 32px 35px;
+    padding: 24px 28px;
 }
 
 .main-footer {
@@ -608,11 +605,10 @@ p {
 }
 
 .content-card {
-    padding: 22px;
+    padding: 18px 20px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow: 0 5px 20px #0002;
 }
 
 .card-heading {
@@ -643,8 +639,7 @@ p {
     color: var(--text) !important;
     border: 1px solid var(--border) !important;
     border-radius: var(--radius) !important;
-    box-shadow: 0 5px 20px #0002 !important;
-    transition: border-color .2s ease, transform .2s ease;
+    transition: border-color .2s ease;
 }
 
 .card:hover {
@@ -674,18 +669,17 @@ p {
     position: relative;
     overflow: hidden;
 
-    padding: 22px;
+    padding: 18px;
 
-    background: linear-gradient(145deg, #191919, #111);
-    border: 1px solid #303030;
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
 
-    transition: transform .2s ease, border-color .2s ease;
+    transition: border-color .2s ease;
 }
 
 .stat-card:hover {
-    transform: translateY(-3px);
-    border-color: #555;
+    border-color: #3a3a3a;
 }
 
 .stat-card h3 {
@@ -737,18 +731,20 @@ p {
 
 .status {
     display: inline-block;
-    padding: 4px 10px;
-    border-radius: 20px;
-    background: #242424;
-    color: #cfcfcf;
-    font-size: 11px;
+    padding: 3px 9px;
+    border: 1px solid #333;
+    border-radius: 6px;
+    background: transparent;
+    color: #a8a8a8;
+    font-size: 10px;
+    letter-spacing: .2px;
     white-space: nowrap;
 }
 
-.status.completed { background: #142c20; color: #8ee0ad; }
-.status.progress { background: #3a2816; color: #ffc38c; }
-.status.waiting { background: #2a1c3a; color: #d0b0ff; }
-.status.diagnostic { background: #16233a; color: #9dc4ff; }
+.status.completed { border-color: #2f4a3b; color: #90bda3; }
+.status.progress { border-color: #4a3a2a; color: #c0a480; }
+.status.waiting { border-color: #3f3350; color: #b09ac6; }
+.status.diagnostic { border-color: #2f3d4f; color: #95aac2; }
 
 .service-item {
     display: flex;
@@ -805,7 +801,7 @@ p {
 }
 
 .table thead th {
-    padding: 15px 14px;
+    padding: 11px 14px;
 
     background: #181818;
     color: #929292;
@@ -819,8 +815,8 @@ p {
 }
 
 .table tbody td {
-    padding: 14px;
-    color: #ddd;
+    padding: 11px 14px;
+    color: #d5d5d5;
     border-bottom: 1px solid #242424;
     vertical-align: middle;
 }
@@ -830,7 +826,7 @@ p {
 }
 
 .table tbody tr:hover {
-    background: #1c1c1c;
+    background: #171717;
 }
 
 .table tbody tr:last-child td {
@@ -937,6 +933,30 @@ textarea.form-control {
 .btn-primary:hover {
     background: white !important;
     border-color: white !important;
+}
+
+.btn-light {
+    background: #1c1c1c !important;
+    border-color: #333 !important;
+    color: #e5e5e5 !important;
+}
+
+.btn-light:hover {
+    background: #272727 !important;
+    border-color: #555 !important;
+    color: white !important;
+}
+
+.btn-outline-light {
+    color: #cfcfcf !important;
+    border-color: #3a3a3a !important;
+    background: transparent !important;
+}
+
+.btn-outline-light:hover {
+    color: white !important;
+    background: #232323 !important;
+    border-color: #666 !important;
 }
 
 .btn-dark {
