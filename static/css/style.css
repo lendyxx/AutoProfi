@@ -700,10 +700,10 @@ p {
     background: #666;
 }
 
-.status.completed::before { background: #7fb394; }
-.status.progress::before { background: #c3a075; }
-.status.waiting::before { background: #a58cbe; }
-.status.diagnostic::before { background: #8ca8c5; }
+.status-done::before { background: #7fb394; }
+.status-work::before { background: #c3a075; }
+.status-wait::before { background: #a58cbe; }
+.status-diag::before { background: #8ca8c5; }
 
 .service-item {
     display: flex;

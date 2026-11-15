@@ -99,15 +99,16 @@
                             <td>{{ request.car }}</td>
                             <td>{{ request.date }}</td>
                             <td>
-                                {% if request.status == "Готово" %}
-                                    <span class="status completed">{{ request.status }}</span>
+                                {% if request.status == "Готово" or request.status == "Выдано" %}
+                                    {% set status_class = "status-done" %}
                                 {% elif request.status == "В работе" %}
-                                    <span class="status progress">{{ request.status }}</span>
+                                    {% set status_class = "status-work" %}
                                 {% elif request.status == "Ожидает согласования" %}
-                                    <span class="status waiting">{{ request.status }}</span>
+                                    {% set status_class = "status-wait" %}
                                 {% else %}
-                                    <span class="status diagnostic">{{ request.status }}</span>
+                                    {% set status_class = "status-diag" %}
                                 {% endif %}
+                                <span class="status {{ status_class }}">{{ request.status }}</span>
                             </td>
                         </tr>
                         {% else %}
