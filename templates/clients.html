@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_pagination.html" import render as pagination %}
 
 {% block title %}Клиенты — АвтоПрофи-Сервис{% endblock %}
 
@@ -101,5 +102,7 @@
     </div>
 </div>
 {% endif %}
+
+{{ pagination(paging) }}
 
 {% endblock %}

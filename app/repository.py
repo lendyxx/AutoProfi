@@ -21,6 +21,10 @@ def docs(name):
         yield {**(doc.to_dict() or {}), "id": doc.id}
 
 
+def count_docs(name):
+    return sum(1 for _ in collection(name).stream())
+
+
 def get_doc(name, doc_id):
     doc = collection(name).document(str(doc_id)).get()
     if not doc.exists:
@@ -51,6 +55,32 @@ def sum_decimal(values):
     for value in values:
         total += Decimal(str(value or "0"))
     return total.quantize(Decimal("0.01"))
+
+
+def create_part_with_movement(data, user_id):
+    """Атомарно: запчасть и Movement начального остатка."""
+    db = firebase.get_db()
+    part_ref = db.collection("parts").document()
+    movement_ref = db.collection("stock_movements").document()
+
+    @firestore.transactional
+    def apply(transaction):
+        transaction.set(part_ref, data)
+        if int(data.get("quantity", 0)):
+            transaction.set(movement_ref, {
+                "part_id": part_ref.id,
+                "part_name": data.get("name", ""),
+                "article": data.get("article", ""),
+                "type": "Поступление",
+                "quantity": int(data["quantity"]),
+                "comment": "Начальный остаток",
+                "request_id": "",
+                "user_id": user_id,
+                "created_at": now_iso()
+            })
+
+    apply(db.transaction())
+    return part_ref.id
 
 
 def _stock_transaction(transaction, part_ref, movement_ref, delta, movement):

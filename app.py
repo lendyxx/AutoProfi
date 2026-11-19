@@ -62,9 +62,36 @@ def create_app():
 
         return csrf.enforce_csrf()
 
+    @application.after_request
+    def no_cache(response):
+        if response.mimetype == "text/html":
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+        return response
+
     @application.errorhandler(403)
     def forbidden(error):
         return render_template("403.html"), 403
+
+    @application.errorhandler(404)
+    def not_found(error):
+        return render_template(
+            "error.html",
+            code=404,
+            title="Страница не найдена",
+            message="Проверьте адрес или вернитесь на главную панель."
+        ), 404
+
+    @application.errorhandler(500)
+    def server_error(error):
+        application.logger.exception("Внутренняя ошибка сервера")
+        return render_template(
+            "error.html",
+            code=500,
+            title="Ошибка сервера",
+            message="Попробуйте обновить страницу. Если ошибка повторится, обратитесь к администратору."
+        ), 500
 
     @application.errorhandler(401)
     def unauthorized(error):

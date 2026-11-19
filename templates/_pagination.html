@@ -1,0 +1,33 @@
+{% macro render(paging) %}
+{% if paging.pages > 1 %}
+<nav class="pagination-bar d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3" aria-label="Навигация по страницам">
+    <span class="text-secondary small">Показано {{ paging.rows|length }} из {{ paging.total }}</span>
+
+    <div class="d-flex gap-1">
+        {% if paging.prev %}
+        <a href="{{ paging.prev }}" class="btn btn-sm btn-outline-light" aria-label="Предыдущая страница">
+            <i class="bi bi-chevron-left"></i>
+        </a>
+        {% endif %}
+
+        {% for number in range(1, paging.pages + 1) %}
+        {% if paging.pages > 7 and number > 2 and number < paging.pages - 1 and (number < paging.page - 1 or number > paging.page + 1) %}
+            {% if number == 3 %}<span class="pagination-dots">…</span>{% endif %}
+        {% else %}
+        <a href="?page={{ number }}{% if request.args.get('search') %}&search={{ request.args.get('search')|urlencode }}{% endif %}{% if request.args.get('status') %}&status={{ request.args.get('status')|urlencode }}{% endif %}"
+           class="btn btn-sm {% if number == paging.page %}btn-light{% else %}btn-outline-light{% endif %}"
+           {% if number == paging.page %}aria-current="page"{% endif %}>
+            {{ number }}
+        </a>
+        {% endif %}
+        {% endfor %}
+
+        {% if paging.next %}
+        <a href="{{ paging.next }}" class="btn btn-sm btn-outline-light" aria-label="Следующая страница">
+            <i class="bi bi-chevron-right"></i>
+        </a>
+        {% endif %}
+    </div>
+</nav>
+{% endif %}
+{% endmacro %}

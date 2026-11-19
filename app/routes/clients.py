@@ -8,7 +8,7 @@ from flask import (
     url_for
 )
 
-from app import repository, security
+from app import presenters, repository, security
 
 clients_bp = Blueprint("clients", __name__, url_prefix="/clients")
 
@@ -25,7 +25,8 @@ def index():
                    for field in ("name", "phone", "email"))
         ]
     items.sort(key=lambda item: item.get("created_at", ""), reverse=True)
-    return render_template("clients.html", clients=items, search=search)
+    page = presenters.paginate(items, per_page=10)
+    return render_template("clients.html", clients=page["rows"], paging=page, search=search)
 
 
 def _form_data():

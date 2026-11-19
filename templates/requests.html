@@ -1,5 +1,6 @@
 
 {% extends "base.html" %}
+{% from "_pagination.html" import render as pagination %}
 
 {% block content %}
 
@@ -104,5 +105,7 @@
         </div>
     </div>
 </div>
+
+{{ pagination(paging) }}
 
 {% endblock %}

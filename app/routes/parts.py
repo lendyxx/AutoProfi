@@ -97,12 +97,7 @@ def create():
         return redirect(url_for("parts.index"))
 
     data["created_at"] = repository.now_iso()
-    part_id = repository.create_doc("parts", data)
-    if data["quantity"]:
-        repository.apply_stock_movement(
-            part_id, "Поступление", data["quantity"],
-            "Начальный остаток", security.current_user()["uid"]
-        )
+    repository.create_part_with_movement(data, security.current_user()["uid"])
     flash("Запчасть добавлена", "success")
     return redirect(url_for("parts.index"))
 

@@ -38,9 +38,12 @@ def index():
             ))
         ]
     items.sort(key=lambda item: item.get("created_at", ""), reverse=True)
+    page = presenters.paginate(items, per_page=10)
+    page["rows"] = [presenters.enrich_request(item) for item in page["rows"]]
     return render_template(
         "requests.html",
-        requests=items,
+        requests=page["rows"],
+        paging=page,
         search=search,
         selected_status=status,
         statuses=STATUSES

@@ -3,7 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from flask import g
+from flask import g, request
 
 from app import repository
 from app.security import ROLE_NAMES
@@ -26,23 +26,36 @@ def date(value):
         return text[:10]
 
 
-def catalogs():
-    if not hasattr(g, "catalogs"):
-        g.catalogs = {
-            "clients": {item["id"]: item for item in repository.docs("clients")},
-            "vehicles": {item["id"]: item for item in repository.docs("vehicles")},
-            "users": {item["id"]: item for item in repository.docs("users")},
-            "parts": {item["id"]: item for item in repository.docs("parts")},
-            "works": {item["id"]: item for item in repository.docs("work_catalog")},
+CATALOG_COLLECTIONS = {
+    "clients": "clients",
+    "vehicles": "vehicles",
+    "users": "users",
+    "parts": "parts",
+    "works": "work_catalog",
+}
+
+
+def catalog(name):
+    """Ленивая загрузка справочника: читается только запрошенная коллекция, один раз на запрос."""
+    if not hasattr(g, "catalog_cache"):
+        g.catalog_cache = {}
+    if name not in g.catalog_cache:
+        g.catalog_cache[name] = {
+            item["id"]: item
+            for item in repository.docs(CATALOG_COLLECTIONS[name])
         }
-    return g.catalogs
+    return g.catalog_cache[name]
+
+
+def catalogs():
+    """Обратная совместимость: все справочники по требованию."""
+    return {name: catalog(name) for name in CATALOG_COLLECTIONS}
 
 
 def enrich_request(item):
-    cat = catalogs()
-    client = cat["clients"].get(item.get("client_id"), {})
-    vehicle = cat["vehicles"].get(item.get("vehicle_id"), {})
-    assignee = cat["users"].get(item.get("assignee_id"), {})
+    client = catalog("clients").get(item.get("client_id"), {})
+    vehicle = catalog("vehicles").get(item.get("vehicle_id"), {})
+    assignee = catalog("users").get(item.get("assignee_id"), {})
     return {
         **item,
         "client": client.get("name", "Клиент не найден"),
@@ -58,3 +71,30 @@ def enrich_request(item):
 
 def role_name(role):
     return ROLE_NAMES.get(role, "Пользователь")
+
+
+def paginate(items, per_page=10):
+    """Пагинация списка с сохранением параметров фильтра в ссылках."""
+    try:
+        page = max(1, int(request.args.get("page", 1)))
+    except (TypeError, ValueError):
+        page = 1
+    total = len(items)
+    pages = max(1, (total + per_page - 1) // per_page)
+    page = min(page, pages)
+    start = (page - 1) * per_page
+    args = request.args.to_dict()
+    args.pop("page", None)
+
+    def link(number):
+        params = dict(args, page=number)
+        return "?" + "&".join(f"{key}={value}" for key, value in params.items())
+
+    return {
+        "rows": items[start:start + per_page],
+        "page": page,
+        "pages": pages,
+        "total": total,
+        "prev": link(page - 1) if page > 1 else None,
+        "next": link(page + 1) if page < pages else None,
+    }
