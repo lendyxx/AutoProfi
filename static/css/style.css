@@ -739,6 +739,64 @@ p {
 .orange-dot { background: #ffb26b; }
 .blue-dot { background: #7fb3ff; }
 
+/* ДАННЫЕ И ПУСТЫЕ СОСТОЯНИЯ */
+
+.mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .92em;
+    letter-spacing: .2px;
+    color: #bdbdbd;
+}
+
+.tabular,
+.num {
+    font-variant-numeric: tabular-nums;
+}
+
+.num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.table th.num {
+    text-align: right;
+}
+
+.empty-state {
+    padding: 34px 20px;
+    text-align: center;
+}
+
+.empty-state-block {
+    padding: 24px 16px;
+}
+
+.empty-icon {
+    width: 38px;
+    height: 38px;
+    margin: 0 auto 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #151515;
+    border: 1px solid #2e2e2e;
+    border-radius: 3px;
+    color: #6f6f6f;
+    font-size: 17px;
+}
+
+.empty-title {
+    color: #d8d8d8;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.empty-hint {
+    margin-top: 4px;
+    color: #777;
+    font-size: 11px;
+}
+
 .pagination-bar {
     padding: 4px 2px;
 }

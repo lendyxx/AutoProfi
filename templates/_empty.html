@@ -1,0 +1,25 @@
+{% macro table(colspan, title, hint, icon='bi-inbox', action=None, action_label='') %}
+<tr>
+    <td colspan="{{ colspan }}">
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi {{ icon }}"></i></div>
+            <div class="empty-title">{{ title }}</div>
+            <div class="empty-hint">{{ hint }}</div>
+            {% if action %}
+            <a href="{{ action }}" class="btn btn-sm btn-light mt-3">{{ action_label }}</a>
+            {% endif %}
+        </div>
+    </td>
+</tr>
+{% endmacro %}
+
+{% macro block(title, hint, icon='bi-inbox', action=None, action_label='') %}
+<div class="empty-state empty-state-block">
+    <div class="empty-icon"><i class="bi {{ icon }}"></i></div>
+    <div class="empty-title">{{ title }}</div>
+    <div class="empty-hint">{{ hint }}</div>
+    {% if action %}
+    <a href="{{ action }}" class="btn btn-sm btn-light mt-3">{{ action_label }}</a>
+    {% endif %}
+</div>
+{% endmacro %}

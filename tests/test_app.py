@@ -292,6 +292,20 @@ class PolishTest(BaseTest):
         self.assertEqual(second.status_code, 200)
         self.assertIn(b"?page=1", second.data)
 
+    def test_empty_states_render(self):
+        self.login_as("a1", "admin")
+        for path in ("/requests/", "/clients/", "/parts/", "/reports/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b"empty-state", response.data)
+
+    def test_monospace_and_numeric_classes(self):
+        self.login_as("a1", "admin")
+        repository.create_doc("clients", {"name": "Клиент", "phone": "+70000000000"})
+        response = self.client.get("/clients/")
+        self.assertIn(b'class="mono tabular"', response.data)
+
     def test_part_creation_writes_movement(self):
         self.login_as("s1", "storekeeper")
         response = self.post("/parts/create", {
