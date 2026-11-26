@@ -12,11 +12,6 @@
     </div>
 </div>
 
-{% with messages = get_flashed_messages(with_categories=true) %}
-    {% for category, message in messages %}
-        <div class="alert alert-{{ category }}">{{ message }}</div>
-    {% endfor %}
-{% endwith %}
 
 <div class="row g-3 mb-4">
     <div class="col-md-6"><div class="card"><div class="card-body">
@@ -55,8 +50,8 @@
     <div class="card-header"><strong>Список сотрудников</strong>
         <span class="text-secondary ms-2">Найдено: {{ employees|length }}</span>
     </div>
-    <div class="table-responsive">
-        <table class="table align-middle mb-0">
+    <div class="table-responsive table-scroll">
+        <table class="table table-sticky align-middle mb-0">
             <thead><tr><th>UID</th><th>ФИО</th><th>Телефон</th><th>Email</th>
                 <th>Роль</th><th>Статус</th><th>Управление</th></tr></thead>
             <tbody>
@@ -73,29 +68,10 @@
                     </td>
                     <td>
                         {% if can('employees.manage') %}
-                        <div class="d-flex flex-column gap-1">
-                            <form method="POST" action="{{ url_for('employees.change_role', uid=employee.id) }}" class="d-flex gap-1">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <select name="role" class="form-select form-select-sm">
-                                    {% for code in roles %}
-                                    <option value="{{ code }}" {% if code == employee.role %}selected{% endif %}>{{ role_names[code] }}</option>
-                                    {% endfor %}
-                                </select>
-                                <button class="btn btn-sm btn-outline-light">Роль</button>
-                            </form>
-                            <form method="POST" action="{{ url_for('employees.change_status', uid=employee.id) }}">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <input type="hidden" name="active" value="{{ 0 if employee.active else 1 }}">
-                                <button class="btn btn-sm {% if employee.active %}btn-outline-warning{% else %}btn-outline-light{% endif %}">
-                                    {{ "Заблокировать" if employee.active else "Разблокировать" }}
-                                </button>
-                            </form>
-                            <form method="POST" action="{{ url_for('employees.update_phone', uid=employee.id) }}" class="d-flex gap-1">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <input name="phone" class="form-control form-control-sm" value="{{ employee.phone or '' }}" placeholder="Телефон">
-                                <button class="btn btn-sm btn-outline-light">OK</button>
-                            </form>
-                        </div>
+                        <button class="btn btn-sm btn-outline-light" data-bs-toggle="modal"
+                                data-bs-target="#edit-employee-{{ employee.id }}" title="Управление">
+                            <i class="bi bi-pencil"></i>
+                        </button>
                         {% else %}
                         <span class="text-secondary small">Только просмотр</span>
                         {% endif %}
@@ -108,5 +84,56 @@
         </table>
     </div>
 </div>
+
+{% if can('employees.manage') %}
+{% for employee in employees %}
+<div class="modal fade" id="edit-employee-{{ employee.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">{{ employee.name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <form method="POST" action="{{ url_for('employees.change_role', uid=employee.id) }}" class="mb-4">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="form-label">Роль *</label>
+                    <div class="d-flex gap-2">
+                        <select name="role" class="form-select">
+                            {% for code in roles %}
+                            <option value="{{ code }}" {% if code == employee.role %}selected{% endif %}>{{ role_names[code] }}</option>
+                            {% endfor %}
+                        </select>
+                        <button class="btn btn-light">Сохранить</button>
+                    </div>
+                </form>
+
+                <form method="POST" action="{{ url_for('employees.update_phone', uid=employee.id) }}" class="mb-4">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="form-label">Телефон</label>
+                    <div class="d-flex gap-2">
+                        <input name="phone" class="form-control" value="{{ employee.phone or '' }}" placeholder="+7...">
+                        <button class="btn btn-light">Сохранить</button>
+                    </div>
+                </form>
+
+                <form method="POST" action="{{ url_for('employees.change_status', uid=employee.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="active" value="{{ 0 if employee.active else 1 }}">
+                    <label class="form-label">Доступ к системе</label>
+                    <button class="btn btn-sm {% if employee.active %}btn-outline-warning{% else %}btn-outline-light{% endif %}">
+                        {{ "Заблокировать" if employee.active else "Разблокировать" }}
+                    </button>
+                    {% if not employee.active %}<small class="text-secondary d-block mt-2">Вход в систему запрещён.</small>{% endif %}
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Закрыть</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
 
 {% endblock %}

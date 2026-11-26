@@ -12,11 +12,6 @@
     </div>
 </div>
 
-{% with messages = get_flashed_messages(with_categories=true) %}
-    {% for category, message in messages %}
-        <div class="alert alert-{{ category }}">{{ message }}</div>
-    {% endfor %}
-{% endwith %}
 
 <div class="card mb-4"><div class="card-body">
     <form method="GET" class="row g-2">
@@ -39,8 +34,8 @@
     <div class="card-header d-flex justify-content-between align-items-center">
         <strong>Каталог услуг</strong><span class="text-secondary">Найдено: {{ works|length }}</span>
     </div>
-    <div class="table-responsive">
-        <table class="table align-middle mb-0">
+    <div class="table-responsive table-scroll">
+        <table class="table table-sticky align-middle mb-0">
             <thead><tr><th>ID</th><th>Название</th><th>Категория</th><th>Описание</th>
                 <th class="num">Стоимость</th><th class="num">Время</th><th>Операции</th></tr></thead>
             <tbody>
@@ -53,8 +48,10 @@
                     <td class="num fw-bold">{{ work.price|money }}</td>
                     <td class="num">{{ work.duration }} ч.</td>
                     <td>
-                        <button class="btn btn-sm btn-outline-light" data-bs-toggle="collapse"
-                                data-bs-target="#work-{{ work.id }}"><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-sm btn-outline-light" data-bs-toggle="modal"
+                                data-bs-target="#edit-work-{{ work.id }}" title="Редактировать">
+                            <i class="bi bi-pencil"></i>
+                        </button>
                         {% if can('work_catalog.edit') %}
                         <form method="POST" action="{{ url_for('work_catalog.delete', work_id=work.id) }}" class="d-inline">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -65,23 +62,6 @@
                         {% endif %}
                     </td>
                 </tr>
-                <tr class="collapse" id="work-{{ work.id }}"><td colspan="7">
-                    {% if can('work_catalog.edit') %}
-                    <form method="POST" action="{{ url_for('work_catalog.update', work_id=work.id) }}" class="row g-2 p-2">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="col-md-3"><input name="name" class="form-control" value="{{ work.name }}" required></div>
-                        <div class="col-md-3"><select name="category" class="form-select">
-                            {% for category in categories %}
-                            <option value="{{ category }}" {% if category == work.category %}selected{% endif %}>{{ category }}</option>
-                            {% endfor %}
-                        </select></div>
-                        <div class="col-md-4"><input name="description" class="form-control" value="{{ work.description }}" required></div>
-                        <div class="col-md-1"><input name="price" type="number" step="0.01" min="0.01" class="form-control" value="{{ work.price }}"></div>
-                        <div class="col-md-1"><input name="duration" type="number" step="0.1" min="0.1" class="form-control" value="{{ work.duration }}"></div>
-                        <div class="col-md-12"><button class="btn btn-light">Сохранить</button></div>
-                    </form>
-                    {% endif %}
-                </td></tr>
                 {% else %}
                 {{ empty_table(7, 'Услуги не найдены', 'Измените поиск или добавьте услугу.', 'bi-wrench-adjustable') }}
                 {% endfor %}
@@ -89,6 +69,46 @@
         </table>
     </div>
 </div>
+
+{% if can('work_catalog.edit') %}
+{% for work in works %}
+<div class="modal fade" id="edit-work-{{ work.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('work_catalog.update', work_id=work.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Редактировать услугу</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3"><label class="form-label">Название *</label>
+                        <input name="name" class="form-control" value="{{ work.name }}" required></div>
+                    <div class="mb-3"><label class="form-label">Категория *</label>
+                        <select name="category" class="form-select" required>
+                            {% for category in categories %}
+                            <option value="{{ category }}" {% if category == work.category %}selected{% endif %}>{{ category }}</option>
+                            {% endfor %}
+                        </select></div>
+                    <div class="mb-3"><label class="form-label">Описание *</label>
+                        <textarea name="description" class="form-control" rows="2" required>{{ work.description }}</textarea></div>
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label">Стоимость (₽) *</label>
+                            <input name="price" type="number" step="0.01" min="0.01" class="form-control" value="{{ work.price }}" required></div>
+                        <div class="col-md-6"><label class="form-label">Время (часы) *</label>
+                            <input name="duration" type="number" step="0.1" min="0.1" class="form-control" value="{{ work.duration }}" required></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-light">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
 
 {% if can('work_catalog.edit') %}
 <div class="card">
