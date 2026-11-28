@@ -270,5 +270,42 @@ class ReportTest(BaseTest):
         self.assertNotIn("Замена масла", text)
 
 
+class PolishTest(BaseTest):
+    def test_custom_404_and_no_cache(self):
+        response = self.client.get("/no-such-page")
+        self.assertEqual(response.status_code, 404)
+        self.assertIn(b"404", response.data)
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertIn(b"favicon.svg", self.client.get("/auth/login").data)
+
+    def test_pagination(self):
+        self.login_as("a1", "admin")
+        for index in range(15):
+            repository.create_doc("clients", {
+                "name": f"Клиент {index}", "phone": "+70000000000"
+            })
+        first = self.client.get("/clients/")
+        self.assertEqual(first.status_code, 200)
+        self.assertIn(b"?page=2", first.data)
+        self.assertNotIn(b"page=3", first.data)
+        second = self.client.get("/clients/?page=2")
+        self.assertEqual(second.status_code, 200)
+        self.assertIn(b"?page=1", second.data)
+
+    def test_part_creation_writes_movement(self):
+        self.login_as("s1", "storekeeper")
+        response = self.post("/parts/create", {
+            "name": "Тестовая деталь", "article": "TT-1", "category": "Другое",
+            "quantity": "4", "min_quantity": "1",
+            "purchase_price": "100.00", "sale_price": "200.00"
+        })
+        self.assertEqual(response.status_code, 302)
+        part = list(repository.docs("parts"))[0]
+        movements = list(repository.docs("stock_movements"))
+        self.assertEqual(part["quantity"], 4)
+        self.assertEqual(len(movements), 1)
+        self.assertEqual(movements[0]["type"], "Поступление")
+
+
 if __name__ == "__main__":
     unittest.main()

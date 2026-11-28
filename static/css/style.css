@@ -739,6 +739,37 @@ p {
 .orange-dot { background: #ffb26b; }
 .blue-dot { background: #7fb3ff; }
 
+.pagination-bar {
+    padding: 4px 2px;
+}
+
+.pagination-dots {
+    padding: 0 6px;
+    color: #666;
+}
+
+.error-page {
+    max-width: 520px;
+    margin: 8vh auto;
+    text-align: center;
+}
+
+.error-code {
+    color: #3a3a3a;
+    font-size: 96px;
+    font-weight: 750;
+    line-height: 1;
+    letter-spacing: -4px;
+}
+
+.error-page h1 {
+    margin: 12px 0 8px;
+}
+
+.error-page p {
+    margin: 0;
+}
+
 /* ТАБЛИЦЫ */
 
 .table-responsive {
