@@ -1242,46 +1242,65 @@ hr {
     }
 }
 
+/* МОБИЛЬНОЕ МЕНЮ */
+
+.sidebar-toggle {
+    display: none;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid #333;
+    border-radius: 3px;
+    color: #ddd;
+    font-size: 17px;
+}
+
+.sidebar-toggle:hover {
+    background: #202020;
+    color: white;
+}
+
+.sidebar-backdrop {
+    display: none;
+}
+
 @media (max-width: 760px) {
     :root {
         --sidebar-width: 0px;
     }
 
     .sidebar {
-        position: relative;
-        width: 100%;
-        height: auto;
-        max-height: none;
-        padding: 14px;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 265px;
+        height: 100vh;
+        padding: 23px 15px 16px;
+        transform: translateX(-100%);
+        transition: transform .2s ease;
+        z-index: 1200;
     }
 
-    .brand {
-        padding-bottom: 15px;
+    body.sidebar-open .sidebar {
+        transform: translateX(0);
     }
 
-    .sidebar-divider,
-    .sidebar-bottom {
-        display: none;
+    body.sidebar-open .sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 1100;
+        background: #000a;
+    }
+
+    .sidebar-toggle {
+        display: inline-flex;
     }
 
     .sidebar-navigation {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 5px;
-    }
-
-    .nav-caption {
-        grid-column: 1 / -1;
-    }
-
-    .sidebar .nav-link {
-        min-width: 0;
-        padding: 9px;
-        font-size: 10px;
-    }
-
-    .sidebar .nav-link > i:first-child {
-        font-size: 15px;
+        display: block;
     }
 
     .main-content {
@@ -1322,10 +1341,6 @@ hr {
 }
 
 @media (max-width: 420px) {
-    .sidebar-navigation {
-        grid-template-columns: 1fr;
-    }
-
     .topbar-label {
         display: none;
     }
