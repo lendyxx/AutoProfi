@@ -1,6 +1,7 @@
 
 {% extends "base.html" %}
 {% from "_pagination.html" import render as pagination %}
+{% from "_empty.html" import table as empty_table %}
 
 {% block content %}
 
@@ -72,33 +73,25 @@
                     {% for item in requests %}
                     <tr>
                         <td class="fw-bold">
-    <a href="{{ url_for('requests.detail', request_id=item.id) }}"
-       class="text-decoration-none">
-        #{{ item.display_id }}
-    </a>
-</td>
+                            <a href="{{ url_for('requests.detail', request_id=item.id) }}"
+                               class="text-decoration-none mono">#{{ item.display_id }}</a>
+                        </td>
                         <td>
                             {{ item.client }}
-                            <div class="small text-muted">{{ item.phone }}</div>
+                            <div class="small text-muted mono">{{ item.phone }}</div>
                         </td>
                         <td>
                             {{ item.car }}
-                            <div class="small text-muted">{{ item.plate }}</div>
+                            <div class="small text-muted mono">{{ item.plate }}</div>
                         </td>
                         <td>{{ item.problem }}</td>
-                        <td>{{ item.date }}</td>
-                        <td>
-                            <span class="badge bg-primary">
-                                {{ item.status }}
-                            </span>
-                        </td>
+                        <td class="tabular">{{ item.date }}</td>
+                        <td><span class="status">{{ item.status }}</span></td>
                     </tr>
                     {% else %}
-                    <tr>
-                        <td colspan="6" class="text-center text-muted py-4">
-                            Заявки не найдены
-                        </td>
-                    </tr>
+                    {{ empty_table(6, 'Заявки не найдены', 'Измените поиск или создайте новую заявку.',
+                                  'bi-clipboard2-x', url_for('requests.create') if can('requests.create') else None,
+                                  'Новая заявка') }}
                     {% endfor %}
                 </tbody>
             </table>

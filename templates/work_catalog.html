@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_empty.html" import table as empty_table %}
 
 {% block title %}Работы и услуги — АвтоПрофи-Сервис{% endblock %}
 
@@ -41,16 +42,16 @@
     <div class="table-responsive">
         <table class="table align-middle mb-0">
             <thead><tr><th>ID</th><th>Название</th><th>Категория</th><th>Описание</th>
-                <th>Стоимость</th><th>Время</th><th>Операции</th></tr></thead>
+                <th class="num">Стоимость</th><th class="num">Время</th><th>Операции</th></tr></thead>
             <tbody>
                 {% for work in works %}
                 <tr>
-                    <td><small>#{{ work.id[:8] }}</small></td>
+                    <td class="mono">#{{ work.id[:8] }}</td>
                     <td class="fw-bold">{{ work.name }}</td>
                     <td><span class="badge bg-secondary">{{ work.category }}</span></td>
                     <td>{{ work.description }}</td>
-                    <td class="fw-bold">{{ work.price|money }}</td>
-                    <td>{{ work.duration }} ч.</td>
+                    <td class="num fw-bold">{{ work.price|money }}</td>
+                    <td class="num">{{ work.duration }} ч.</td>
                     <td>
                         <button class="btn btn-sm btn-outline-light" data-bs-toggle="collapse"
                                 data-bs-target="#work-{{ work.id }}"><i class="bi bi-pencil"></i></button>
@@ -82,7 +83,7 @@
                     {% endif %}
                 </td></tr>
                 {% else %}
-                <tr><td colspan="7" class="text-center py-4 text-secondary">Услуги не найдены</td></tr>
+                {{ empty_table(7, 'Услуги не найдены', 'Измените поиск или добавьте услугу.', 'bi-wrench-adjustable') }}
                 {% endfor %}
             </tbody>
         </table>

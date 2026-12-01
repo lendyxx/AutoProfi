@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_empty.html" import table as empty_table, block as empty_block %}
 
 {% block title %}Отчёты — АвтоПрофи-Сервис{% endblock %}
 
@@ -53,7 +54,7 @@
                          style="width: {{ count / total_requests * 100 if total_requests else 0 }}%"></div>
                 </div>
             </div>
-            {% else %}<p class="text-secondary">Заявок пока нет</p>{% endfor %}
+            {% else %}{{ empty_block('Заявок пока нет', 'Данные появятся после создания первой заявки.', 'bi-bar-chart') }}{% endfor %}
         </div>
     </div></div>
 
@@ -82,18 +83,18 @@
     <div class="table-responsive">
         <table class="table align-middle mb-0">
             <thead><tr><th>Услуга</th><th>Категория</th><th>Кол-во выполнений</th>
-                <th>Время</th><th>Стоимость</th></tr></thead>
+                <th class="num">Время</th><th class="num">Стоимость</th></tr></thead>
             <tbody>
                 {% for work in popular_works %}
                 <tr>
                     <td class="fw-bold">{{ work.name }}</td>
                     <td>{{ work.category }}</td>
-                    <td><strong>{{ work.count }}</strong></td>
-                    <td>{{ work.duration }} ч.</td>
-                    <td>{{ work.price|money }}</td>
+                    <td class="num"><strong>{{ work.count }}</strong></td>
+                    <td class="num">{{ work.duration }} ч.</td>
+                    <td class="num">{{ work.price|money }}</td>
                 </tr>
                 {% else %}
-                <tr><td colspan="5" class="text-center text-secondary">Выполненных работ пока нет</td></tr>
+                {{ empty_table(5, 'Выполненных работ пока нет', 'Работы появятся после добавления их в заявки.', 'bi-wrench-adjustable') }}
                 {% endfor %}
             </tbody>
         </table>

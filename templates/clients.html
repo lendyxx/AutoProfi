@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_pagination.html" import render as pagination %}
+{% from "_empty.html" import table as empty_table %}
 
 {% block title %}Клиенты — АвтоПрофи-Сервис{% endblock %}
 
@@ -45,11 +46,11 @@
             <tbody>
                 {% for client in clients %}
                 <tr>
-                    <td><small>#{{ client.id[:8] }}</small></td>
+                    <td class="mono">#{{ client.id[:8] }}</td>
                     <td class="fw-bold">{{ client.name }}</td>
-                    <td>{{ client.phone }}</td>
+                    <td class="mono tabular">{{ client.phone }}</td>
                     <td>{{ client.email or "—" }}</td>
-                    <td>{{ client.created_at|date }}</td>
+                    <td class="tabular">{{ client.created_at|date }}</td>
                     <td>
                         <button class="btn btn-sm btn-outline-light"
                                 data-bs-toggle="collapse"
@@ -79,7 +80,7 @@
                     </td>
                 </tr>
                 {% else %}
-                <tr><td colspan="6" class="text-center py-4 text-secondary">Клиенты не найдены</td></tr>
+                {{ empty_table(6, 'Клиенты не найдены', 'Попробуйте изменить поиск или добавьте клиента.', 'bi-people') }}
                 {% endfor %}
             </tbody>
         </table>

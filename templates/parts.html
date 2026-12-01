@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_empty.html" import table as empty_table %}
 
 {% block title %}Склад запчастей — АвтоПрофи-Сервис{% endblock %}
 
@@ -60,18 +61,18 @@
         <table class="table align-middle mb-0">
             <thead><tr>
                 <th>ID</th><th>Запчасть</th><th>Артикул</th><th>Категория</th>
-                <th>Остаток</th><th>Закупка</th><th>Продажа</th><th>Состояние</th><th>Операции</th>
+                <th class="num">Остаток</th><th class="num">Закупка</th><th class="num">Продажа</th><th>Состояние</th><th>Операции</th>
             </tr></thead>
             <tbody>
                 {% for part in parts %}
                 <tr>
-                    <td><small>#{{ part.id[:8] }}</small></td>
+                    <td class="mono">#{{ part.id[:8] }}</td>
                     <td class="fw-bold">{{ part.name }}</td>
-                    <td>{{ part.article }}</td>
+                    <td class="mono">{{ part.article }}</td>
                     <td><span class="badge bg-secondary">{{ part.category }}</span></td>
-                    <td class="fw-bold">{{ part.quantity }} шт.</td>
-                    <td>{{ part.purchase_price|money }}</td>
-                    <td>{{ part.sale_price|money }}</td>
+                    <td class="num fw-bold">{{ part.quantity }} шт.</td>
+                    <td class="num">{{ part.purchase_price|money }}</td>
+                    <td class="num">{{ part.sale_price|money }}</td>
                     <td>
                         {% if part.quantity == 0 %}<span class="badge bg-danger">Нет в наличии</span>
                         {% elif part.quantity <= part.min_quantity %}<span class="badge bg-warning text-dark">Мало</span>
@@ -135,7 +136,7 @@
                     </div>
                 </td></tr>
                 {% else %}
-                <tr><td colspan="9" class="text-center py-4 text-secondary">Запчасти не найдены</td></tr>
+                {{ empty_table(9, 'Запчасти не найдены', 'Измените фильтр или добавьте запчасть.', 'bi-box-seam') }}
                 {% endfor %}
             </tbody>
         </table>
@@ -179,19 +180,19 @@
             <tbody>
                 {% for movement in movements %}
                 <tr>
-                    <td>{{ movement.created_at|date }}</td>
+                    <td class="tabular">{{ movement.created_at|date }}</td>
                     <td>{{ movement.part_name }}</td>
-                    <td>{{ movement.article }}</td>
+                    <td class="mono">{{ movement.article }}</td>
                     <td>
                         {% if movement.type == "Поступление" %}
                         <span class="badge bg-secondary">Поступление</span>
                         {% else %}<span class="badge bg-warning text-dark">Списание</span>{% endif %}
                     </td>
-                    <td>{{ movement.quantity }} шт.</td>
+                    <td class="num">{{ movement.quantity }} шт.</td>
                     <td>{{ movement.comment }}</td>
                 </tr>
                 {% else %}
-                <tr><td colspan="6" class="text-center py-3 text-secondary">Складских операций пока нет</td></tr>
+                {{ empty_table(6, 'Складских операций пока нет', 'Поступления и списания появятся здесь.', 'bi-arrow-left-right') }}
                 {% endfor %}
             </tbody>
         </table>

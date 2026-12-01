@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_empty.html" import table as empty_table %}
 
 {% block title %}Автомобили — АвтоПрофи-Сервис{% endblock %}
 
@@ -43,12 +44,12 @@
             <tbody>
                 {% for vehicle in vehicles %}
                 <tr>
-                    <td><small>#{{ vehicle.display_id }}</small></td>
+                    <td class="mono">#{{ vehicle.display_id }}</td>
                     <td class="fw-bold">{{ vehicle.brand }} {{ vehicle.model }}</td>
-                    <td><span class="badge bg-secondary">{{ vehicle.plate }}</span></td>
-                    <td>{{ vehicle.year }}</td>
+                    <td class="mono">{{ vehicle.plate }}</td>
+                    <td class="num">{{ vehicle.year }}</td>
                     <td>{{ vehicle.owner }}</td>
-                    <td><small>{{ vehicle.vin }}</small></td>
+                    <td class="mono">{{ vehicle.vin }}</td>
                     <td>
                         <button class="btn btn-sm btn-outline-light" data-bs-toggle="collapse"
                                 data-bs-target="#vehicle-{{ vehicle.id }}"><i class="bi bi-pencil"></i></button>
@@ -85,7 +86,7 @@
                     </td>
                 </tr>
                 {% else %}
-                <tr><td colspan="7" class="text-center py-4 text-secondary">Автомобили не найдены</td></tr>
+                {{ empty_table(7, 'Автомобили не найдены', 'Измените поиск или добавьте автомобиль.', 'bi-car-front') }}
                 {% endfor %}
             </tbody>
         </table>

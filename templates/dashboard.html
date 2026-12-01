@@ -1,5 +1,6 @@
 
 {% extends "base.html" %}
+{% from "_empty.html" import table as empty_table %}
 
 {% block title %}Главная — АвтоПрофи{% endblock %}
 
@@ -94,10 +95,10 @@
                     <tbody>
                         {% for request in requests %}
                         <tr>
-                            <td><strong>#{{ request.display_id }}</strong></td>
+                            <td class="mono fw-bold">#{{ request.display_id }}</td>
                             <td>{{ request.client }}</td>
                             <td>{{ request.car }}</td>
-                            <td>{{ request.date }}</td>
+                            <td class="tabular">{{ request.date }}</td>
                             <td>
                                 {% if request.status == "Готово" or request.status == "Выдано" %}
                                     {% set status_class = "status-done" %}
@@ -112,11 +113,9 @@
                             </td>
                         </tr>
                         {% else %}
-                        <tr>
-                            <td colspan="5" class="text-center text-muted py-4">
-                                Заявок пока нет
-                            </td>
-                        </tr>
+                        {{ empty_table(5, 'Заявок пока нет', 'Создайте первую заявку, чтобы увидеть активность сервиса.',
+                                       'bi-clipboard2', url_for('requests.create') if can('requests.create') else None,
+                                       'Новая заявка') }}
                         {% endfor %}
                     </tbody>
                 </table>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_empty.html" import table as empty_table, block as empty_block %}
 
 {% block content %}
 
@@ -38,17 +39,17 @@
             </div>
             <div class="table-responsive">
                 <table class="table align-middle">
-                    <thead><tr><th>Работа</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead>
+                    <thead><tr><th>Работа</th><th class="num">Кол-во</th><th class="num">Цена</th><th class="num">Сумма</th></tr></thead>
                     <tbody>
                         {% for line in item.works %}
                         <tr>
                             <td>{{ line.name }}</td>
-                            <td>{{ line.quantity }}</td>
-                            <td>{{ line.price|money }}</td>
-                            <td>{{ line.amount|money }}</td>
+                            <td class="num">{{ line.quantity }}</td>
+                            <td class="num">{{ line.price|money }}</td>
+                            <td class="num">{{ line.amount|money }}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="4" class="text-center text-muted py-3">Работы не добавлены</td></tr>
+                        {{ empty_table(4, 'Работы не добавлены', 'Выберите работу из каталога ниже.', 'bi-wrench-adjustable') }}
                         {% endfor %}
                     </tbody>
                 </table>
@@ -79,17 +80,17 @@
             </div>
             <div class="table-responsive">
                 <table class="table align-middle">
-                    <thead><tr><th>Запчасть</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead>
+                    <thead><tr><th>Запчасть</th><th class="num">Кол-во</th><th class="num">Цена</th><th class="num">Сумма</th></tr></thead>
                     <tbody>
                         {% for line in item.parts %}
                         <tr>
                             <td>{{ line.name }}</td>
-                            <td>{{ line.quantity }}</td>
-                            <td>{{ line.price|money }}</td>
-                            <td>{{ line.amount|money }}</td>
+                            <td class="num">{{ line.quantity }}</td>
+                            <td class="num">{{ line.price|money }}</td>
+                            <td class="num">{{ line.amount|money }}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="4" class="text-center text-muted py-3">Запчасти не добавлены</td></tr>
+                        {{ empty_table(4, 'Запчасти не добавлены', 'Спишите запчасть со склада ниже.', 'bi-box-seam') }}
                         {% endfor %}
                     </tbody>
                 </table>
@@ -120,10 +121,10 @@
             {% for event in history %}
             <div class="d-flex justify-content-between border-bottom py-2">
                 <span>{{ event.event }}{% if event.from %} · {{ event.from }} → {{ event.to }}{% endif %}</span>
-                <small class="text-secondary">{{ event.created_at|date }}</small>
+                <small class="text-secondary tabular">{{ event.created_at|date }}</small>
             </div>
             {% else %}
-            <p class="text-secondary mb-0">Событий пока нет</p>
+            {{ empty_block('Событий пока нет', 'Изменения статуса и состав работ будут записаны здесь.', 'bi-clock-history') }}
             {% endfor %}
         </div>
     </div>
@@ -133,7 +134,7 @@
             <h5 class="mb-3">Управление заявкой</h5>
             <div class="d-flex justify-content-between mb-3">
                 <span class="text-secondary">Итого по заявке</span>
-                <strong class="fs-5">{{ item.total|money }}</strong>
+                <strong class="fs-5 tabular">{{ item.total|money }}</strong>
             </div>
             <hr>
 

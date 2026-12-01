@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_empty.html" import table as empty_table %}
 
 {% block title %}Сотрудники — АвтоПрофи-Сервис{% endblock %}
 
@@ -61,9 +62,9 @@
             <tbody>
                 {% for employee in employees %}
                 <tr>
-                    <td><small>{{ employee.id[:12] }}</small></td>
+                    <td class="mono">{{ employee.id[:12] }}</td>
                     <td class="fw-bold">{{ employee.name }}</td>
-                    <td>{{ employee.phone or "—" }}</td>
+                    <td class="mono tabular">{{ employee.phone or "—" }}</td>
                     <td>{{ employee.email or "—" }}</td>
                     <td><span class="badge bg-secondary">{{ role_names.get(employee.role, employee.role) }}</span></td>
                     <td>
@@ -101,7 +102,7 @@
                     </td>
                 </tr>
                 {% else %}
-                <tr><td colspan="7" class="text-center py-4 text-secondary">Сотрудники не найдены</td></tr>
+                {{ empty_table(7, 'Сотрудники не найдены', 'Измените фильтр или назначьте роль пользователю.', 'bi-people') }}
                 {% endfor %}
             </tbody>
         </table>
