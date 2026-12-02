@@ -16,11 +16,6 @@
     </a>
 </div>
 
-{% with messages = get_flashed_messages(with_categories=true) %}
-    {% for category, message in messages %}
-        <div class="alert alert-{{ category }}">{{ message }}</div>
-    {% endfor %}
-{% endwith %}
 
 <div class="card border-0 shadow-sm p-3 mb-4">
     <form method="GET" class="row g-3">
@@ -56,8 +51,8 @@
 
 <div class="card border-0 shadow-sm">
     <div class="card-body">
-        <div class="table-responsive">
-            <table class="table align-middle">
+        <div class="table-responsive table-scroll">
+            <table class="table table-sticky align-middle">
                 <thead>
                     <tr>
                         <th>№</th>

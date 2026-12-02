@@ -13,11 +13,6 @@
     </div>
 </div>
 
-{% with messages = get_flashed_messages(with_categories=true) %}
-    {% for category, message in messages %}
-        <div class="alert alert-{{ category }}">{{ message }}</div>
-    {% endfor %}
-{% endwith %}
 
 <div class="card mb-4">
     <div class="card-body">
@@ -35,8 +30,8 @@
         <strong>Клиентская база</strong>
         <span class="text-secondary">Всего: {{ clients|length }}</span>
     </div>
-    <div class="table-responsive">
-        <table class="table align-middle mb-0">
+    <div class="table-responsive table-scroll">
+        <table class="table table-sticky align-middle mb-0">
             <thead>
                 <tr>
                     <th>ID</th><th>Клиент</th><th>Телефон</th><th>Email</th>
@@ -53,8 +48,9 @@
                     <td class="tabular">{{ client.created_at|date }}</td>
                     <td>
                         <button class="btn btn-sm btn-outline-light"
-                                data-bs-toggle="collapse"
-                                data-bs-target="#client-{{ client.id }}">
+                                data-bs-toggle="modal"
+                                data-bs-target="#edit-client-{{ client.id }}"
+                                title="Редактировать">
                             <i class="bi bi-pencil"></i>
                         </button>
                         {% if can('clients.edit') %}
@@ -68,17 +64,6 @@
                         {% endif %}
                     </td>
                 </tr>
-                <tr class="collapse" id="client-{{ client.id }}">
-                    <td colspan="6">
-                        <form method="POST" action="{{ url_for('clients.update', client_id=client.id) }}" class="row g-2 p-2">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <div class="col-md-4"><input name="name" class="form-control" value="{{ client.name }}" required></div>
-                            <div class="col-md-3"><input name="phone" class="form-control" value="{{ client.phone }}" required></div>
-                            <div class="col-md-3"><input name="email" type="email" class="form-control" value="{{ client.email or '' }}"></div>
-                            <div class="col-md-2"><button class="btn btn-light w-100">Сохранить</button></div>
-                        </form>
-                    </td>
-                </tr>
                 {% else %}
                 {{ empty_table(6, 'Клиенты не найдены', 'Попробуйте изменить поиск или добавьте клиента.', 'bi-people') }}
                 {% endfor %}
@@ -86,6 +71,36 @@
         </table>
     </div>
 </div>
+
+{% if can('clients.edit') %}
+{% for client in clients %}
+<div class="modal fade" id="edit-client-{{ client.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('clients.update', client_id=client.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Редактировать клиента</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3"><label class="form-label">ФИО *</label>
+                        <input name="name" class="form-control" value="{{ client.name }}" required></div>
+                    <div class="mb-3"><label class="form-label">Телефон *</label>
+                        <input name="phone" class="form-control" value="{{ client.phone }}" required></div>
+                    <div class="mb-3"><label class="form-label">Email</label>
+                        <input name="email" type="email" class="form-control" value="{{ client.email or '' }}"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-light">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
 
 {% if can('clients.edit') %}
 <div class="card">

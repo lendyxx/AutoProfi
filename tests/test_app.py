@@ -51,10 +51,10 @@ class BaseTest(unittest.TestCase):
             session["user_id"] = uid
             session["role"] = role
 
-    def post(self, path, data=None, token=None):
+    def post(self, path, data=None, token=None, follow_redirects=False):
         data = dict(data or {})
         data.setdefault("csrf_token", token or self.token())
-        return self.client.post(path, data=data)
+        return self.client.post(path, data=data, follow_redirects=follow_redirects)
 
 
 class SecurityTest(BaseTest):
@@ -305,6 +305,14 @@ class PolishTest(BaseTest):
         repository.create_doc("clients", {"name": "Клиент", "phone": "+70000000000"})
         response = self.client.get("/clients/")
         self.assertIn(b'class="mono tabular"', response.data)
+
+    def test_flash_renders_as_toast(self):
+        self.login_as("a1", "admin")
+        response = self.post("/clients/create", {
+            "name": "Тест", "phone": "+70000000000"
+        }, follow_redirects=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"toast-item", response.data)
 
     def test_part_creation_writes_movement(self):
         self.login_as("s1", "storekeeper")
