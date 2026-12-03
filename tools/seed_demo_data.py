@@ -6,6 +6,7 @@
 
 import argparse
 import sys
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -51,12 +52,17 @@ PARTS = [
     ("Ремень ГРМ", "TB-1120", "Двигатель", 7, 2, "2800.00", "3900.00"),
 ]
 
+def ago(days=0, hours=0):
+    moment = datetime.now(timezone.utc) - timedelta(days=days, hours=hours)
+    return moment.isoformat(timespec="seconds")
+
+
 REQUESTS = [
-    ("Новая", 0, 0, "Посторонний шум в двигателе", "2026-11-28T09:15:00+00:00", [(0, 1), (5, 1)], []),
-    ("На диагностике", 1, 1, "Проверка ходовой части", "2026-11-29T10:30:00+00:00", [(2, 1)], []),
-    ("Ожидает согласования", 2, 2, "Замена масла и фильтров", "2026-12-01T12:00:00+00:00", [(0, 1), (4, 1)], [(0, 1), (5, 1)]),
-    ("В работе", 3, 3, "Замена тормозных колодок", "2026-12-02T11:45:00+00:00", [(1, 1)], [(1, 1), (4, 1)]),
-    ("Выдано", 4, 4, "Компьютерная диагностика", "2026-12-03T14:20:00+00:00", [(3, 1)], []),
+    ("Новая", 0, 0, "Посторонний шум в двигателе", ago(hours=4), [(0, 1), (5, 1)], []),
+    ("На диагностике", 1, 1, "Проверка ходовой части", ago(days=1), [(2, 1)], []),
+    ("Ожидает согласования", 2, 2, "Замена масла и фильтров", ago(days=3), [(0, 1), (4, 1)], [(0, 1), (5, 1)]),
+    ("В работе", 3, 3, "Замена тормозных колодок", ago(days=7), [(1, 1)], [(1, 1), (4, 1)]),
+    ("Выдано", 4, 4, "Компьютерная диагностика", ago(days=35), [(3, 1)], []),
 ]
 
 
@@ -73,7 +79,7 @@ def main():
         for name, phone, email in CLIENTS:
             client_ids.append(repository.create_doc("clients", {
                 "name": name, "phone": phone, "email": email,
-                "created_at": repository.now_iso()
+                "created_at": ago(days=235)
             }))
         print("Клиенты: добавлено", len(client_ids))
     else:
@@ -86,7 +92,7 @@ def main():
             vehicle_ids.append(repository.create_doc("vehicles", {
                 "client_id": client_ids[index], "brand": brand, "model": model,
                 "year": year, "plate": plate, "vin": vin,
-                "created_at": repository.now_iso()
+                "created_at": ago(days=230)
             }))
         print("Автомобили: добавлено", len(vehicle_ids))
     else:
@@ -99,7 +105,7 @@ def main():
             work_ids.append(repository.create_doc("work_catalog", {
                 "name": name, "category": category, "description": description,
                 "price": price, "duration": duration,
-                "created_at": repository.now_iso()
+                "created_at": ago(days=400)
             }))
         print("Работы: добавлено", len(work_ids))
     else:
@@ -113,7 +119,7 @@ def main():
                 "name": name, "article": article, "category": category,
                 "quantity": quantity, "min_quantity": minimum,
                 "purchase_price": purchase, "sale_price": sale,
-                "created_at": repository.now_iso()
+                "created_at": ago(days=330)
             })
             part_ids.append(part_id)
             repository.create_doc("stock_movements", {
@@ -121,7 +127,7 @@ def main():
                 "type": "Поступление", "quantity": quantity,
                 "comment": "Начальный остаток",
                 "request_id": "", "user_id": "seed",
-                "created_at": repository.now_iso()
+                "created_at": ago(days=330)
             })
         print("Запчасти: добавлено", len(part_ids))
     else:
