@@ -306,6 +306,13 @@ class PolishTest(BaseTest):
         response = self.client.get("/clients/")
         self.assertIn(b'class="mono tabular"', response.data)
 
+    def test_mobile_drawer_markup(self):
+        self.login_as("a1", "admin")
+        response = self.client.get("/")
+        self.assertIn(b"sidebar-toggle", response.data)
+        self.assertIn(b"sidebar-backdrop", response.data)
+        self.assertIn(b"sidebar-open", response.data)
+
     def test_flash_renders_as_toast(self):
         self.login_as("a1", "admin")
         response = self.post("/clients/create", {

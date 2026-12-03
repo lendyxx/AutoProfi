@@ -77,6 +77,17 @@ FLASK_DEBUG=0
 
 Самостоятельно повысить роль через форму, JS или HTTP-запрос невозможно.
 
+### Резервная копия и очистка демо-данных
+
+```powershell
+python tools\backup_firestore.py
+python tools\clear_demo_data.py
+python tools\clear_demo_data.py --apply
+python tools\clear_demo_data.py --apply --delete-auth
+```
+
+Первый скрипт сохраняет все коллекции в `backups\<дата-время>.json`. Второй показывает, какие демонстрационные записи будут удалены; `--apply` удаляет только их и никогда не трогает администратора. `--delete-auth` дополнительно удаляет демо-пользователей из Firebase Authentication. Обе папки (`backups`, `exports`) исключены из Git.
+
 ### Демонстрационные сотрудники
 
 ```powershell
