@@ -4,7 +4,7 @@
 
 <div class="mb-4">
     <h2 class="fw-bold">Новая заявка</h2>
-    <p class="text-muted">Клиент, автомобиль и исполнитель выбираются из справочников Firestore</p>
+    <p class="text-muted">Клиент, автомобиль и исполнитель выбираются из справочников Firestore или добавляются здесь</p>
 </div>
 
 
@@ -32,9 +32,21 @@
             <small class="text-secondary">Если заполнено — клиент будет создан автоматически.</small>
         </div>
 
+        <div class="col-md-12">
+            <label class="form-label">Новый автомобиль (если клиента ещё нет в справочнике)</label>
+            <div class="row g-2">
+                <div class="col-md-3"><input name="new_vehicle_brand" class="form-control" placeholder="Марка"></div>
+                <div class="col-md-3"><input name="new_vehicle_model" class="form-control" placeholder="Модель"></div>
+                <div class="col-md-2"><input name="new_vehicle_year" class="form-control" placeholder="Год"></div>
+                <div class="col-md-2"><input name="new_vehicle_plate" class="form-control" placeholder="Госномер"></div>
+                <div class="col-md-2"><input name="new_vehicle_vin" class="form-control" placeholder="VIN"></div>
+            </div>
+            <small class="text-secondary">Заполняется вместо выбора из списка; VIN — 17 символов.</small>
+        </div>
+
         <div class="col-md-6">
-            <label class="form-label">Автомобиль *</label>
-            <select name="vehicle_id" class="form-select" required>
+            <label class="form-label">Автомобиль из справочника *</label>
+            <select name="vehicle_id" class="form-select">
                 <option value="">Выберите автомобиль</option>
                 {% for vehicle in vehicles %}
                 <option value="{{ vehicle.id }}">

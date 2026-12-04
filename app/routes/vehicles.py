@@ -39,19 +39,19 @@ def index():
     )
 
 
-def _form_data(exclude_id=None):
-    client_id = request.form.get("client_id", "").strip()
+def build_vehicle_data(form, client_id=None, exclude_id=None):
+    client_id = (client_id or form.get("client_id", "")).strip()
     if not repository.get_doc("clients", client_id):
         raise ValueError("Выберите существующего клиента")
 
-    brand = request.form.get("brand", "").strip()
-    model = request.form.get("model", "").strip()
-    plate = request.form.get("plate", "").strip().upper()
+    brand = form.get("brand", "").strip()
+    model = form.get("model", "").strip()
+    plate = form.get("plate", "").strip().upper()
     if len(brand) < 2 or len(model) < 1 or len(plate) < 5:
         raise ValueError("Заполните марку, модель и госномер")
 
-    vin = validation.validate_vin(request.form.get("vin", ""))
-    year = validation.validate_year(request.form.get("year", ""))
+    vin = validation.validate_vin(form.get("vin", ""))
+    year = validation.validate_year(form.get("year", ""))
 
     for item in repository.docs("vehicles"):
         if item.get("plate", "").upper() == plate and item["id"] != exclude_id:
@@ -67,6 +67,10 @@ def _form_data(exclude_id=None):
         "plate": plate,
         "vin": vin
     }
+
+
+def _form_data(exclude_id=None):
+    return build_vehicle_data(request.form, exclude_id=exclude_id)
 
 
 @vehicles_bp.route("/create", methods=["POST"])

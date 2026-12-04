@@ -12,6 +12,7 @@ from flask import (
 )
 
 from app import presenters, repository, security, validation
+from app.routes.vehicles import build_vehicle_data
 
 requests_bp = Blueprint("requests", __name__, url_prefix="/requests")
 
@@ -68,9 +69,14 @@ def create():
         new_client_name = request.form.get("new_client_name", "").strip()
         new_client_phone = request.form.get("new_client_phone", "").strip()
         new_client_email = request.form.get("new_client_email", "").strip()
+        new_vehicle_brand = request.form.get("new_vehicle_brand", "").strip()
+        new_vehicle_model = request.form.get("new_vehicle_model", "").strip()
+        new_vehicle_year = request.form.get("new_vehicle_year", "").strip()
+        new_vehicle_plate = request.form.get("new_vehicle_plate", "").strip()
+        new_vehicle_vin = request.form.get("new_vehicle_vin", "").strip()
 
         try:
-            # Быстрое добавление клиента прямо из формы заявки.
+            # Быстрое добавление клиента и автомобиля прямо из формы заявки.
             if new_client_name or new_client_phone:
                 if len(new_client_name) < 2 or not new_client_phone:
                     raise ValueError("Укажите имя и телефон нового клиента")
@@ -84,7 +90,20 @@ def create():
             if not repository.get_doc("clients", client_id):
                 raise ValueError("Выберите существующего клиента")
             vehicle = repository.get_doc("vehicles", vehicle_id)
+            if not vehicle and (new_vehicle_brand or new_vehicle_model or new_vehicle_plate):
+                vehicle_data = build_vehicle_data({
+                    "brand": new_vehicle_brand,
+                    "model": new_vehicle_model,
+                    "year": new_vehicle_year,
+                    "plate": new_vehicle_plate,
+                    "vin": new_vehicle_vin
+                }, client_id=client_id)
+                vehicle_data["created_at"] = repository.now_iso()
+                vehicle_id = repository.create_doc("vehicles", vehicle_data)
+                vehicle = repository.get_doc("vehicles", vehicle_id)
             if not vehicle or vehicle.get("client_id") != client_id:
+                if new_client_name:
+                    raise ValueError("Для нового клиента заполните данные автомобиля")
                 raise ValueError("Автомобиль не найден у выбранного клиента")
             if len(problem) < 5:
                 raise ValueError("Опишите проблему (минимум 5 символов)")

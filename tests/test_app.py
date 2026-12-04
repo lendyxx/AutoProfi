@@ -219,6 +219,8 @@ class RequestFlowTest(BaseTest):
         self.assertEqual(item["status"], "Ожидает согласования")
         self.assertEqual(repository.get_doc("parts", self.part_id)["reserved"], 0)
         self.assertIn("composition_changed", [event["event"] for event in item["history"]])
+        changed = [event for event in item["history"] if event["event"] == "composition_changed"][-1]
+        self.assertEqual(changed["old_total"], "5251.50")
 
     def test_status_transitions(self):
         request_id = self.create_request()

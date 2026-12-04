@@ -151,6 +151,12 @@ def movement(part_id):
 def delete(part_id):
     if not repository.get_doc("parts", part_id):
         abort(404)
+    for item in repository.docs("requests"):
+        if item.get("status") in ("Выдано", "Отменена"):
+            continue
+        if any(line.get("part_id") == part_id for line in item.get("parts", [])):
+            flash("Запчасть используется в активной заявке", "danger")
+            return redirect(url_for("parts.index"))
     repository.delete_doc("parts", part_id)
     flash("Запчасть удалена", "success")
     return redirect(url_for("parts.index"))
