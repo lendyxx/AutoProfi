@@ -65,8 +65,22 @@ def create():
         vehicle_id = request.form.get("vehicle_id", "").strip()
         assignee_id = request.form.get("assignee_id", "").strip()
         problem = request.form.get("problem", "").strip()
+        new_client_name = request.form.get("new_client_name", "").strip()
+        new_client_phone = request.form.get("new_client_phone", "").strip()
+        new_client_email = request.form.get("new_client_email", "").strip()
 
         try:
+            # Быстрое добавление клиента прямо из формы заявки.
+            if new_client_name or new_client_phone:
+                if len(new_client_name) < 2 or not new_client_phone:
+                    raise ValueError("Укажите имя и телефон нового клиента")
+                client_id = repository.create_doc("clients", {
+                    "name": new_client_name,
+                    "phone": new_client_phone,
+                    "email": new_client_email,
+                    "cars": [],
+                    "created_at": repository.now_iso()
+                })
             if not repository.get_doc("clients", client_id):
                 raise ValueError("Выберите существующего клиента")
             vehicle = repository.get_doc("vehicles", vehicle_id)
@@ -90,6 +104,11 @@ def create():
                 "parts": [],
                 "total_works": "0.00",
                 "total_parts": "0.00",
+                "subtotal": "0.00",
+                "discount_percent": "0",
+                "discount_reason": "",
+                "discount_by": "",
+                "discount_amount": "0.00",
                 "total": "0.00",
                 "history": [{
                     "event": "created",
@@ -133,6 +152,11 @@ def detail(request_id):
         ],
         works=list(presenters.catalogs()["works"].values()),
         parts=list(presenters.catalogs()["parts"].values()),
+        payments=[
+            payment for payment in repository.docs("payments")
+            if payment.get("request_id") == str(request_id)
+        ],
+        paid_total=repository.paid_total(request_id),
         statuses=STATUSES
     )
 
@@ -226,10 +250,77 @@ def add_part(request_id):
                 (Decimal(price) * quantity).quantize(Decimal("0.01"))
             )
         }, security.current_user()["uid"], part_id=part_id)
-        flash("Запчасть списана со склада и добавлена в заявку", "success")
+        flash("Запчасть добавлена в заказ-наряд", "success")
     except (ValueError, LookupError) as error:
         flash(str(error), "danger")
     return redirect(url_for("requests.detail", request_id=request_id))
+
+
+@requests_bp.route("/<request_id>/item/<kind>/<line_id>/delete", methods=["POST"])
+@security.require_action("requests.items")
+def remove_item(request_id, kind, line_id):
+    try:
+        repository.remove_request_item(request_id, kind, line_id, security.current_user()["uid"])
+        flash("Позиция удалена из заказ-наряда", "success")
+    except (ValueError, LookupError) as error:
+        flash(str(error), "danger")
+    return redirect(url_for("requests.detail", request_id=request_id))
+
+
+@requests_bp.route("/<request_id>/discount", methods=["POST"])
+@security.require_action("requests.discount")
+def discount(request_id):
+    try:
+        percent = Decimal(str(request.form.get("percent", "")).strip().replace(",", "."))
+    except Exception:
+        percent = Decimal("-1")
+    reason = request.form.get("reason", "").strip()
+    if not (Decimal("0") <= percent <= Decimal("100")):
+        flash("Скидка должна быть от 0 до 100 %", "danger")
+    elif len(reason) < 3:
+        flash("Укажите основание скидки", "danger")
+    else:
+        try:
+            repository.set_discount(request_id, percent, reason, security.current_user()["uid"])
+            flash("Скидка применена", "success")
+        except (ValueError, LookupError) as error:
+            flash(str(error), "danger")
+    return redirect(url_for("requests.detail", request_id=request_id))
+
+
+PAYMENT_METHODS = ["Наличные", "Карта", "Безналичный расчёт"]
+
+
+@requests_bp.route("/<request_id>/payment", methods=["POST"])
+@security.require_action("requests.payment")
+def payment(request_id):
+    item = repository.get_doc("requests", request_id)
+    if not item:
+        abort(404)
+    method = request.form.get("method", "")
+    if method not in PAYMENT_METHODS:
+        flash("Выберите способ оплаты", "danger")
+        return redirect(url_for("requests.detail", request_id=request_id))
+    try:
+        amount = validation.parse_money(request.form.get("amount", ""))
+        repository.add_payment(request_id, amount, method, security.current_user()["uid"])
+        flash("Оплата зарегистрирована", "success")
+    except ValueError as error:
+        flash(str(error), "danger")
+    return redirect(url_for("requests.detail", request_id=request_id))
+
+
+@requests_bp.route("/<request_id>/print")
+@security.require_action("requests.print")
+def print_order(request_id):
+    item = repository.get_doc("requests", request_id)
+    if not item:
+        abort(404)
+    return render_template(
+        "request_print.html",
+        item=presenters.enrich_request(item),
+        payment_methods=PAYMENT_METHODS
+    )
 
 
 @requests_bp.route("/<request_id>/delete", methods=["POST"])

@@ -77,6 +77,7 @@ def _form_data():
         "article": article,
         "category": category,
         "quantity": validation.parse_int(request.form.get("quantity", "")),
+        "reserved": 0,
         "min_quantity": validation.parse_int(request.form.get("min_quantity", "")),
         "purchase_price": str(purchase),
         "sale_price": str(sale)
@@ -117,8 +118,9 @@ def update(part_id):
            for item in repository.docs("parts")):
         flash("Запчасть с таким артикулом уже существует", "danger")
         return redirect(url_for("parts.index"))
-    # Остаток меняется только через складские движения.
+    # Остаток и резерв меняются только через складские движения.
     data.pop("quantity", None)
+    data.pop("reserved", None)
     repository.update_doc("parts", part_id, data)
     flash("Данные запчасти обновлены", "success")
     return redirect(url_for("parts.index"))

@@ -117,7 +117,7 @@ def main():
         for name, article, category, quantity, minimum, purchase, sale in PARTS:
             part_id = repository.create_doc("parts", {
                 "name": name, "article": article, "category": category,
-                "quantity": quantity, "min_quantity": minimum,
+                "quantity": quantity, "reserved": 0, "min_quantity": minimum,
                 "purchase_price": purchase, "sale_price": sale,
                 "created_at": ago(days=330)
             })
@@ -172,7 +172,7 @@ def main():
                     "Списание по демонстрационной заявке", "seed"
                 )
 
-            repository.create_doc("requests", {
+            request_id = repository.create_doc("requests", {
                 "client_id": client_ids[client_index],
                 "vehicle_id": vehicle_ids[vehicle_index],
                 "assignee_id": assignee_id,
@@ -188,6 +188,15 @@ def main():
                 "created_at": created_at,
                 "updated_at": created_at
             })
+            if status in ("Выдано", "Готово"):
+                repository.create_doc("payments", {
+                    "request_id": request_id,
+                    "amount": str((total_works + total_parts).quantize(Decimal("0.01"))),
+                    "method": "Карта",
+                    "paid_at": created_at,
+                    "user_id": "seed",
+                    "created_at": created_at
+                })
         print("Заявки: добавлено", len(REQUESTS))
     else:
         print("Заявки: уже есть, пропущено")

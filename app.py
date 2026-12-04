@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from flask import Flask, jsonify, render_template, request
@@ -103,11 +104,12 @@ def create_app():
     @security.require_action("dashboard.view")
     def dashboard():
         items = [presenters.enrich_request(doc) for doc in repository.docs("requests")]
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
         revenue = sum(
             (
-                Decimal(str(item.get("total", "0")))
-                for item in items
-                if item.get("status") in ("Готово", "Выдано")
+                Decimal(str(payment.get("amount", "0")))
+                for payment in repository.docs("payments")
+                if str(payment.get("paid_at", ""))[:7] == month
             ),
             Decimal("0")
         )

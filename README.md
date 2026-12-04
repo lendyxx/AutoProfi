@@ -136,6 +136,16 @@ flask run --host 127.0.0.1 --port 5000
 
 Переходы статусов: `Новая → На диагностике → Ожидает согласования → Согласована → В работе → Готово → Выдано`; из активных статусов допустима `Отменена` (право приёмщика/администратора). Произвольные переходы и обход прямым URL отклоняются.
 
+### Заказ-наряд, скидка, оплата
+
+Заявка оформляется на клиента и автомобиль из справочников; нового клиента можно создать прямо из формы заявки. В заказ-наряд добавляются работы из каталога и запчасти со склада с указанием количества; стоимость считается в `Decimal` с копейками.
+
+- Скидку в процентах с основанием назначают только `director` и `admin` — серверная проверка действия `requests.discount`, обход прямым POST даёт 403.
+- Переход «Ожидает согласования → Согласована» фиксирует состав и сумму. При согласовании запчасти **резервируются** (`reserved`), при выдаче — списываются; каждое движение содержит номер заявки. При нехватке остатка согласование отклоняется.
+- Изменение состава или скидки согласованного заказа возвращает его на «Ожидает согласования», резерв снимается, а прежняя сумма сохраняется в `history` (`old_total`).
+- Статус «Выдано» устанавливается только после полной оплаты. Оплата фиксирует сумму, способ (наличные / карта / безналичный расчёт), дату и сотрудника. Выручка на главной и в отчётах считается по коллекции `payments` за выбранный период.
+- Печатная форма заказ-наряда доступна кнопкой «Заказ-наряд» в карточке заявки.
+
 ## Схема Firestore
 
 | Коллекция | Поля | Идентификатор |
@@ -146,7 +156,8 @@ flask run --host 127.0.0.1 --port 5000
 | `work_catalog` | name, category, description, price (строка Decimal), duration, created_at | авто ID |
 | `parts` | name, article, category, quantity, min_quantity, purchase_price, sale_price (строки Decimal), created_at | авто ID |
 | `stock_movements` | part_id, part_name, article, type, quantity, comment, request_id, user_id, created_at | авто ID |
-| `requests` | client_id, vehicle_id, assignee_id, problem, status, diagnosis, works[], parts[], total_works, total_parts, total, history[], created_at, updated_at | авто ID |
+| `requests` | client_id, vehicle_id, assignee_id, problem, status, diagnosis, works[], parts[], total_works, total_parts, subtotal, discount_percent, discount_reason, discount_amount, total, history[], created_at, updated_at | авто ID |
+| `payments` | request_id, amount, method, paid_at, user_id, created_at | авто ID |
 
 `works[]` / `parts[]` хранят снимок `{line_id, work_id|part_id, name, price, quantity, amount}`; `line_id` уникален и защищает от повторного списания. Списание запчасти, запись движения и обновление заявки выполняются одной транзакцией Firestore. `len()+1` и `max()+1` нигде не используются.
 
@@ -164,10 +175,10 @@ flask run --host 127.0.0.1 --port 5000
 ## Тесты
 
 ```powershell
-python -m unittest discover -s tests -v
+.\venv\Scripts\python.exe -m pytest -q
 ```
 
-Тесты используют in-memory заглушку Firestore и не пишут в рабочую базу. Интеграционная проверка с реальным ключом: `python -m app.firebase_test` (только чтение).
+Тесты на pytest (`tests/test_order_workflow.py`) покрывают расчёт стоимости и скидки, права на скидку, резерв и списание запчастей, запрет выдачи без оплаты и матрицу ролей. Дополнительные тесты на `unittest` запускаются отдельно: `python -m unittest tests.test_app -v`. Все тесты используют in-memory заглушку Firestore и не пишут в рабочую базу. Интеграционная проверка с реальным ключом: `python -m app.firebase_test` (только чтение).
 
 Проверено на реальном проекте `autoprofi-service`: Firestore доступен, коллекция `users` содержит 3 профиля, существующий администратор с ролью `admin` сохранён; все страницы открываются под сессией администратора (HTTP 200), пустые разделы показывают пустые состояния.
 

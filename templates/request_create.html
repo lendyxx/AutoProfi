@@ -14,12 +14,22 @@
     <div class="row g-3">
         <div class="col-md-6">
             <label class="form-label">Клиент *</label>
-            <select name="client_id" class="form-select" required>
+            <select name="client_id" class="form-select">
                 <option value="">Выберите клиента</option>
                 {% for client in clients %}
                 <option value="{{ client.id }}">{{ client.name }} — {{ client.phone }}</option>
                 {% endfor %}
             </select>
+        </div>
+
+        <div class="col-md-12">
+            <label class="form-label">Новый клиент (если ещё нет в справочнике)</label>
+            <div class="row g-2">
+                <div class="col-md-4"><input name="new_client_name" class="form-control" placeholder="ФИО"></div>
+                <div class="col-md-4"><input name="new_client_phone" class="form-control" placeholder="Телефон"></div>
+                <div class="col-md-4"><input name="new_client_email" type="email" class="form-control" placeholder="Email"></div>
+            </div>
+            <small class="text-secondary">Если заполнено — клиент будет создан автоматически.</small>
         </div>
 
         <div class="col-md-6">

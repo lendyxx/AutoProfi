@@ -16,7 +16,7 @@ from app import repository  # noqa: E402
 
 COLLECTIONS = [
     "users", "clients", "vehicles", "work_catalog",
-    "parts", "stock_movements", "requests",
+    "parts", "stock_movements", "requests", "payments",
 ]
 
 

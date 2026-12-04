@@ -19,8 +19,8 @@ CLOSED = ("Готово", "Выдано")
 ACTIVE = ("Новая", "На диагностике", "Ожидает согласования", "Согласована", "В работе")
 
 
-def _in_period(item, date_from, date_to):
-    value = str(item.get("created_at", ""))[:10]
+def _in_period(item, date_from, date_to, field="created_at"):
+    value = str(item.get(field, ""))[:10]
     if date_from and value < date_from:
         return False
     if date_to and value > date_to:
@@ -55,8 +55,9 @@ def index():
 
     status_stats = Counter(item.get("status", "Неизвестно") for item in requests)
     revenue = sum(
-        (Decimal(str(item.get("total", "0"))) for item in requests
-         if item.get("status") in CLOSED),
+        (Decimal(str(payment.get("amount", "0")))
+         for payment in repository.docs("payments")
+         if _in_period(payment, date_from, date_to, "paid_at")),
         Decimal("0")
     )
     total_stock_value = sum(

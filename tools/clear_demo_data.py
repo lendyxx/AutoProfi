@@ -28,7 +28,7 @@ def targets():
 
     found = {name: [] for name in (
         "users", "clients", "vehicles", "work_catalog", "parts",
-        "stock_movements", "requests"
+        "stock_movements", "requests", "payments"
     )}
 
     for item in repository.docs("clients"):
@@ -54,6 +54,10 @@ def targets():
     for item in repository.docs("requests"):
         if any(event.get("user_id") == "seed" for event in item.get("history", [])):
             found["requests"].append(item["id"])
+
+    for item in repository.docs("payments"):
+        if item.get("request_id") in found["requests"]:
+            found["payments"].append(item["id"])
 
     for item in repository.docs("users"):
         if item.get("email") in staff_emails and item.get("role") != "admin":

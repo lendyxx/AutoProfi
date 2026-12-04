@@ -106,7 +106,23 @@ def main():
                 "created_at": value,
                 "updated_at": value
             })
-    print("\nДаты обновлены.")
+    # Для завершённых демо-заявок добавляем оплату, если её ещё нет:
+    # выручка на главной и в отчётах будет показывать реальные суммы.
+    for doc_id in requests:
+        item = repository.get_doc("requests", doc_id)
+        if item.get("status") not in ("Выдано", "Готово"):
+            continue
+        if any(p.get("request_id") == doc_id for p in repository.docs("payments")):
+            continue
+        repository.create_doc("payments", {
+            "request_id": doc_id,
+            "amount": item.get("total", "0"),
+            "method": "Карта",
+            "paid_at": item.get("created_at", ago(days=1)),
+            "user_id": "seed",
+            "created_at": item.get("created_at", ago(days=1))
+        })
+    print("\nДаты и демо-оплаты обновлены.")
 
 
 if __name__ == "__main__":

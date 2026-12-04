@@ -200,14 +200,25 @@ class RequestFlowTest(BaseTest):
         self.post(f"/requests/{request_id}/part", {"part_id": self.part_id, "quantity": "3"})
         item = repository.get_doc("requests", request_id)
         self.assertEqual(item["total"], "5251.50")
-        self.assertEqual(repository.get_doc("parts", self.part_id)["quantity"], 2)
+        # До согласования склад не меняется.
+        self.assertEqual(repository.get_doc("parts", self.part_id)["quantity"], 5)
+        self.assertEqual(list(repository.docs("stock_movements")), [])
+
+        for status in ("На диагностике", "Ожидает согласования", "Согласована"):
+            self.post(f"/requests/{request_id}/update", {"status": status})
+        part = repository.get_doc("parts", self.part_id)
+        self.assertEqual(part["reserved"], 3)
+        self.assertEqual(part["quantity"], 5)
         movements = list(repository.docs("stock_movements"))
         self.assertEqual(len(movements), 1)
-        self.assertEqual(movements[0]["type"], "Списание")
+        self.assertEqual(movements[0]["type"], "Резерв")
 
         response = self.post(f"/requests/{request_id}/part", {"part_id": self.part_id, "quantity": "10"})
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(repository.get_doc("parts", self.part_id)["quantity"], 2)
+        item = repository.get_doc("requests", request_id)
+        self.assertEqual(item["status"], "Ожидает согласования")
+        self.assertEqual(repository.get_doc("parts", self.part_id)["reserved"], 0)
+        self.assertIn("composition_changed", [event["event"] for event in item["history"]])
 
     def test_status_transitions(self):
         request_id = self.create_request()
@@ -258,6 +269,11 @@ class ReportTest(BaseTest):
             "client_id": "c1", "vehicle_id": "v1", "status": "Выдано",
             "works": [{"name": "Замена масла", "quantity": 2, "amount": "3000.00"}],
             "parts": [], "total": "3000.00", "created_at": "2026-01-15T10:00:00+00:00"
+        })
+        repository.create_doc("payments", {
+            "request_id": list(repository.docs("requests"))[0]["id"],
+            "amount": "3000.00", "method": "Карта",
+            "paid_at": repository.now_iso()
         })
         response = self.client.get("/reports/")
         self.assertEqual(response.status_code, 200)
